@@ -66,14 +66,26 @@ class FinanceService {
       if (startDate != null) query['tanggal_mulai'] = startDate;
       if (endDate != null) query['tanggal_selesai'] = endDate;
       
-      final response = await _dio.get('/finance/pembayaran/pending', queryParameters: query);
+      final response = await _dio.get(
+        '/finance/pembayaran/pending',
+        queryParameters: query,
+      ).timeout(const Duration(seconds: 45));
       var responseData = response.data['data'] ?? response.data;
       if (responseData is Map && responseData.containsKey('data') && responseData['data'] is List) {
         responseData = responseData['data'];
       }
-      
-      final List data = responseData as List;
-      return data.map((json) => OrderModel.fromJson(json)).toList();
+
+      final List data = responseData is List ? responseData : const [];
+      final List<OrderModel> result = [];
+      for (final item in data) {
+        if (item is Map) {
+          if (item.containsKey('pesanan_id') && item['pesanan'] == null) continue;
+          try {
+            result.add(OrderModel.fromJson(Map<String, dynamic>.from(item)));
+          } catch (_) {}
+        }
+      }
+      return result;
     } catch (e) {
       if (e is DioException) {
         throw Exception(e.response?.data['message'] ?? 'Gagal mengambil data pembayaran pending');
@@ -151,10 +163,12 @@ class FinanceService {
     String? startDate,
     String? endDate,
     int page = 1,
+    int perPage = 100,
   }) async {
     try {
       final queryParams = <String, dynamic>{
         'page': page,
+        'per_page': perPage,
       };
       if (search != null && search.isNotEmpty) queryParams['search'] = search;
       if (cabangId != null) queryParams['cabang_id'] = cabangId;
@@ -162,15 +176,26 @@ class FinanceService {
       if (startDate != null) queryParams['tanggal_mulai'] = startDate;
       if (endDate != null) queryParams['tanggal_selesai'] = endDate;
 
-      final response = await _dio.get('/finance/audit-pesanan', queryParameters: queryParams);
+      final response = await _dio.get(
+        '/finance/audit-pesanan',
+        queryParameters: queryParams,
+      ).timeout(const Duration(seconds: 45));
       final data = response.data['data'];
-      final items = (data['data'] as List).map((json) => OrderModel.fromJson(json)).toList();
+      final rawItems = (data is Map && data['data'] is List) ? data['data'] as List : const [];
+      final List<OrderModel> items = [];
+      for (final item in rawItems) {
+        if (item is Map) {
+          try {
+            items.add(OrderModel.fromJson(Map<String, dynamic>.from(item)));
+          } catch (_) {}
+        }
+      }
 
       return {
         'items': items,
-        'current_page': data['current_page'],
-        'last_page': data['last_page'],
-        'total': data['total'],
+        'current_page': data is Map ? data['current_page'] : 1,
+        'last_page': data is Map ? data['last_page'] : 1,
+        'total': data is Map ? data['total'] : items.length,
       };
     } catch (e) {
       if (e is DioException) {

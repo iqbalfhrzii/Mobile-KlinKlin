@@ -14,6 +14,7 @@ import '../services/hrd_service.dart';
 import 'karyawan/karyawan_list_screen.dart';
 import 'gaji_karyawan/gaji_karyawan_list_screen.dart';
 import 'insentif/insentif_cleaner_list_screen.dart';
+import 'klaim/hrd_klaim_cleaner_screen.dart';
 import 'jadwal_libur/hrd_jadwal_libur_screen.dart';
 import 'tukar_libur/hrd_tukar_libur_screen.dart';
 import 'cuti/hrd_cuti_screen.dart';
@@ -44,6 +45,8 @@ class _HrdDashboardScreenState extends State<HrdDashboardScreen> {
   int _todayMasuk = 0;
   int _todayTelat = 0;
   int _todayTidakAbsen = 0;
+  int _pendingReviewCount = 0;
+  int _pendingParkirCount = 0;
   String _userName = '';
 
   @override
@@ -67,6 +70,14 @@ class _HrdDashboardScreenState extends State<HrdDashboardScreen> {
         _hrdService.fetchLayanan(),
         _attendanceService.getAllAbsensi(date: todayStr),
       ]);
+
+      int pendingReview = 0;
+      int pendingParkir = 0;
+      try {
+        final klaimRes = await _hrdService.fetchKlaimCleaner(status: 'menunggu');
+        pendingReview = (klaimRes['menunggu_review'] as int?) ?? 0;
+        pendingParkir = (klaimRes['menunggu_parkir'] as int?) ?? 0;
+      } catch (_) {}
 
       final cleaners = (results[0] as List).where((k) {
         final status = (k.status ?? '').toString().toLowerCase();
@@ -111,6 +122,8 @@ class _HrdDashboardScreenState extends State<HrdDashboardScreen> {
           _todayMasuk = masuk;
           _todayTelat = telat;
           _todayTidakAbsen = tidakAbsen < 0 ? 0 : tidakAbsen;
+          _pendingReviewCount = pendingReview;
+          _pendingParkirCount = pendingParkir;
           _isLoading = false;
         });
       }
@@ -324,6 +337,17 @@ class _HrdDashboardScreenState extends State<HrdDashboardScreen> {
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InsentifCleanerListScreen())),
       ),
       _FastButtonItem(
+        title: 'Review & Parkir',
+        icon: Icons.verified_rounded,
+        color: const Color(0xFF059669),
+        bgColor: const Color(0xFFECFDF5),
+        badgeCount: _pendingReviewCount + _pendingParkirCount,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const HrdKlaimCleanerScreen()),
+        ).then((_) => _fetchDashboardData()),
+      ),
+      _FastButtonItem(
         title: 'Jadwal Libur',
         icon: Icons.calendar_month_rounded,
         color: const Color(0xFF4F46E5),
@@ -434,14 +458,42 @@ class _HrdDashboardScreenState extends State<HrdDashboardScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: item.bgColor,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(item.icon, size: 22, color: item.color),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: item.bgColor,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(item.icon, size: 22, color: item.color),
+                ),
+                if (item.badgeCount > 0)
+                  Positioned(
+                    right: -5,
+                    top: -5,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2),
+                      constraints: const BoxConstraints(minWidth: 19),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: Text(
+                        item.badgeCount > 99 ? '99+' : '${item.badgeCount}',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 6),
             Text(
@@ -891,6 +943,7 @@ class _FastButtonItem {
   final IconData icon;
   final Color color;
   final Color bgColor;
+  final int badgeCount;
   final VoidCallback onTap;
 
   _FastButtonItem({
@@ -898,6 +951,7 @@ class _FastButtonItem {
     required this.icon,
     required this.color,
     required this.bgColor,
+    this.badgeCount = 0,
     required this.onTap,
   });
 }

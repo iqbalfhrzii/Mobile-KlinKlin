@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/widgets/app_confirmation_dialog.dart';
+import '../../../core/widgets/cleaner_video_card.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/gradient_header.dart';
@@ -716,6 +717,22 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   String _formatRupiah(int n) =>
       'Rp ${n.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}';
+
+  bool _canDeleteBonus(OrderModel o, CleanerBonus b) {
+    if (widget.isReadOnly || _isCancelled) return false;
+    if (o.statusBonus.toLowerCase() == 'selesai') return false;
+    if (b.id.trim().isEmpty) return false;
+    final jenisLower = b.jenisBonus.toLowerCase().trim();
+    final ketLower = b.keterangan.toLowerCase().trim();
+    if (jenisLower == 'bonus layanan' || b.keterangan.startsWith('[BONUS_LAYANAN]')) {
+      return false;
+    }
+    // Lindungi bonus hasil ACC klaim HRD (Review Google / Karcis Parkir) agar tidak terhapus CS
+    if (ketLower.contains('acc hrd') || ketLower.contains('(klaim #')) {
+      return false;
+    }
+    return true;
+  }
 
   Future<void> _toggleStatusBonus(OrderModel o) async {
     final isSelesai = o.statusBonus.toLowerCase() == 'selesai';
@@ -2231,12 +2248,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                '• ${b.jenisBonus}',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFFAD6800),
+                              Expanded(
+                                child: Text(
+                                  '• ${b.jenisBonus}',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFFAD6800),
+                                  ),
                                 ),
                               ),
                               Text(
@@ -2249,8 +2268,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               ),
                             ],
                           ),
-                          if (b.keterangan != null &&
-                              b.keterangan.trim().isNotEmpty) ...[
+                          if (b.keterangan.trim().isNotEmpty) ...[
                             const SizedBox(height: 2),
                             Text(
                               '  ${b.keterangan}',
@@ -2318,25 +2336,37 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ],
             const Divider(color: AppColors.border, height: 1),
             const SizedBox(height: 10),
-            // Action Buttons: Tambah Bonus & Selesai Input Bonus
+            // Action Buttons: Tambah/Hapus Bonus & Selesai Input Bonus
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _showAddBonusSheet(o, cleaner),
-                    icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
-                    label: Text(
-                      'Tambah Bonus',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      side: BorderSide(color: AppColors.primary.withValues(alpha: 0.5)),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
+                  child: Builder(
+                    builder: (_) {
+                      final hasDeletableBonus = cleaner.bonuses.any((b) => _canDeleteBonus(o, b));
+                      return OutlinedButton.icon(
+                        onPressed: () => _showAddBonusSheet(o, cleaner),
+                        icon: Icon(
+                          hasDeletableBonus ? Icons.edit_note_rounded : Icons.add_circle_outline_rounded,
+                          size: 16,
+                        ),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            hasDeletableBonus ? 'Tambah/Hapus Bonus' : 'Tambah Bonus',
+                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                            maxLines: 1,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.5)),
+                          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -2565,6 +2595,22 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     cleanerName: c.name,
                     emptyText: 'Belum ada foto selesai',
                   ),
+                  if (c.videoStart != null) ...[
+                    const SizedBox(height: 12),
+                    CleanerVideoCard(
+                      label: 'Video Sebelum',
+                      videoUrl: c.videoStart!.url,
+                      ukuranBytes: c.videoStart!.ukuranBytes,
+                    ),
+                  ],
+                  if (c.videoFinish != null) ...[
+                    const SizedBox(height: 12),
+                    CleanerVideoCard(
+                      label: 'Video Sesudah',
+                      videoUrl: c.videoFinish!.url,
+                      ukuranBytes: c.videoFinish!.ukuranBytes,
+                    ),
+                  ],
                 ],
               ),
             );
@@ -5096,6 +5142,89 @@ class _AddBonusSheetState extends State<_AddBonusSheet> {
     });
   }
 
+  String get _currentTargetJenis => _selectedTarifBonus == null
+      ? 'Bonus Manual'
+      : (_selectedTarifBonus!['jenis_bonus']?['nama_bonus']?.toString() ?? 'Bonus');
+
+  bool _isBonusDeletable(CleanerBonus b) {
+    if (widget.order.statusBonus.toLowerCase() == 'selesai') return false;
+    if (b.id.trim().isEmpty) return false;
+    final jenisLower = b.jenisBonus.toLowerCase().trim();
+    final ketLower = b.keterangan.toLowerCase().trim();
+    if (jenisLower == 'bonus layanan' || b.keterangan.startsWith('[BONUS_LAYANAN]')) {
+      return false;
+    }
+    if (ketLower.contains('acc hrd') || ketLower.contains('(klaim #')) {
+      return false;
+    }
+    return true;
+  }
+
+  List<CleanerBonus> _matchingDeletableBonuses() {
+    if (widget.order.statusBonus.toLowerCase() == 'selesai') return const [];
+    final targetLower = _currentTargetJenis.toLowerCase();
+    final List<CleanerBonus> matched = [];
+    for (final pcId in _selectedPesananCleanerIds) {
+      final cleaner = widget.order.cleaners.where((c) => c.pesananCleanerId == pcId).firstOrNull;
+      if (cleaner == null) continue;
+      for (final b in cleaner.bonuses) {
+        if (b.jenisBonus.toLowerCase() == targetLower && _isBonusDeletable(b)) {
+          matched.add(b);
+        }
+      }
+    }
+    return matched;
+  }
+
+  Future<void> _hapusBonusTerpilih() async {
+    final targets = _matchingDeletableBonuses();
+    if (targets.isEmpty) return;
+
+    final confirm = await AppConfirmationDialog.show(
+      context,
+      title: 'Hapus Bonus Ini?',
+      message: targets.length == 1
+          ? 'Bonus "$_currentTargetJenis" sebesar ${CurrencyFormatter.format(targets.first.nominal)} akan dihapus dari pesanan ini.'
+          : 'Bonus "$_currentTargetJenis" untuk ${targets.length} cleaner terpilih akan dihapus dari pesanan ini.',
+      type: ConfirmationDialogType.danger,
+      confirmText: 'Ya, Hapus',
+      cancelText: 'Batal',
+    );
+    if (confirm != true) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      for (final b in targets) {
+        await _orderService.deleteManualBonus(b.id);
+      }
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Bonus "$_currentTargetJenis" berhasil dihapus.'),
+          backgroundColor: AppColors.statusDone,
+        ),
+      );
+      widget.onBonusAdded();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      showDialog(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Gagal'),
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
   Future<void> _submit() async {
     if (_selectedPesananCleanerIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -5696,6 +5825,32 @@ class _AddBonusSheetState extends State<_AddBonusSheet> {
                           ),
                   ),
                 ),
+                if (_matchingDeletableBonuses().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: _isSubmitting ? null : _hapusBonusTerpilih,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                      label: Text(
+                        'Hapus Bonus Ini',
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFFDC2626),
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFEF2F2),
+                        side: const BorderSide(color: Color(0xFFFECACA), width: 1.2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ],
           ),

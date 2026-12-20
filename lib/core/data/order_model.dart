@@ -273,6 +273,40 @@ class CleanerFoto {
   }
 }
 
+class CleanerVideo {
+  String id;
+  String url;
+  String path;
+  String tipe; // 'start' | 'finish'
+  int ukuranBytes;
+  DateTime? createdAt;
+
+  CleanerVideo({
+    required this.id,
+    required this.url,
+    required this.path,
+    required this.tipe,
+    this.ukuranBytes = 0,
+    this.createdAt,
+  });
+
+  factory CleanerVideo.fromJson(Map<String, dynamic> json) {
+    final rawPath = json['video_path']?.toString() ??
+        json['video_url']?.toString() ??
+        json['path']?.toString() ??
+        json['url']?.toString() ??
+        '';
+    return CleanerVideo(
+      id: json['id']?.toString() ?? '',
+      url: json['video_url']?.toString() ?? json['url']?.toString() ?? rawPath,
+      path: rawPath,
+      tipe: json['tipe']?.toString() ?? 'start',
+      ukuranBytes: double.tryParse((json['ukuran_bytes'] ?? 0).toString())?.toInt() ?? 0,
+      createdAt: TimezoneHelper.parseServerTimestamp(json['created_at']),
+    );
+  }
+}
+
 class OrderCleaner {
   OrderCleaner({
     required this.id,
@@ -287,6 +321,7 @@ class OrderCleaner {
     this.phone = '',
     this.fotosStart = const [],
     this.fotosFinish = const [],
+    this.videos = const [],
     this.startedAt,
     this.finishedAt,
   });
@@ -303,8 +338,26 @@ class OrderCleaner {
   String phone;
   List<CleanerFoto> fotosStart;
   List<CleanerFoto> fotosFinish;
+  List<CleanerVideo> videos;
   DateTime? startedAt;
   DateTime? finishedAt;
+
+  CleanerVideo? get videoStart {
+    for (final v in videos) {
+      if ((v.tipe == 'start' || v.tipe == 'sebelum') && v.url.isNotEmpty) return v;
+    }
+    return null;
+  }
+
+  CleanerVideo? get videoFinish {
+    for (final v in videos) {
+      if ((v.tipe == 'finish' || v.tipe == 'sesudah') && v.url.isNotEmpty) return v;
+    }
+    return null;
+  }
+
+  bool get hasAnyMedia =>
+      fotosStart.isNotEmpty || fotosFinish.isNotEmpty || videoStart != null || videoFinish != null;
 
   factory OrderCleaner.fromJson(Map<String, dynamic> json) {
     final cleaner = json['cleaner'] is Map ? Map<String, dynamic>.from(json['cleaner']) : <String, dynamic>{};
@@ -345,6 +398,16 @@ class OrderCleaner {
       }
     }
 
+    final videosData = json['videos'] is List ? json['videos'] as List : [];
+    final List<CleanerVideo> pVideos = [];
+    for (final v in videosData) {
+      if (v is Map) {
+        try {
+          pVideos.add(CleanerVideo.fromJson(Map<String, dynamic>.from(v)));
+        } catch (_) {}
+      }
+    }
+
     return OrderCleaner(
       id: cleaner['id']?.toString() ?? json['id']?.toString() ?? '',
       pesananCleanerId: json['id']?.toString() ?? '',
@@ -358,6 +421,7 @@ class OrderCleaner {
       phone: cleaner['no_wa']?.toString() ?? cleaner['no_hp']?.toString() ?? cleaner['phone']?.toString() ?? '',
       fotosStart: pFotosStart,
       fotosFinish: pFotosFinish,
+      videos: pVideos,
       startedAt: TimezoneHelper.parseServerTimestamp(json['started_at']),
       finishedAt: TimezoneHelper.parseServerTimestamp(json['finished_at']),
     );
@@ -740,9 +804,16 @@ class OrderModel {
   String get statusPesananRaw => _orderStatusToString(status);
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
-    final orderJson = (json['pesanan'] != null && json['pesanan'] is Map)
-        ? json['pesanan'] as Map<String, dynamic>
+    final bool isRootPembayaran = json['pesanan'] is Map && json['status_pembayaran'] != null;
+    final Map<String, dynamic> orderJson = (json['pesanan'] != null && json['pesanan'] is Map)
+        ? Map<String, dynamic>.from(json['pesanan'] as Map)
         : json;
+    final Map<String, dynamic>? effectivePaymentMap = () {
+      final nested = orderJson['pembayaran'] ?? json['pembayaran'];
+      if (nested is Map) return Map<String, dynamic>.from(nested);
+      if (isRootPembayaran) return Map<String, dynamic>.from(json);
+      return null;
+    }();
     final customerData = orderJson['pelanggan'];
     final detailsData = orderJson['details'];
     final cleanersData = orderJson['cleaners'] ?? orderJson['pesanan_cleaners'];
@@ -788,8 +859,7 @@ class OrderModel {
     }
 
     int parseTotal() {
-      final rawP = orderJson['pembayaran'] ?? json['pembayaran'];
-      final p = rawP != null && rawP is Map ? rawP as Map<String, dynamic> : null;
+      final p = effectivePaymentMap;
       if (p != null) {
         if (p['total_akhir'] != null) {
           final v = double.tryParse(p['total_akhir'].toString())?.toInt();
@@ -833,9 +903,8 @@ class OrderModel {
       return rawSub;
     }
 
-    final rawPayment = orderJson['pembayaran'] ?? json['pembayaran'];
-    final paymentObj = rawPayment != null && rawPayment is Map
-        ? OrderPayment.fromJson(Map<String, dynamic>.from(rawPayment))
+    final paymentObj = effectivePaymentMap != null
+        ? OrderPayment.fromJson(effectivePaymentMap)
         : (json['status_pembayaran'] != null ? OrderPayment.fromJson(json) : null);
 
     final cabangData = orderJson['cabang'] ?? json['cabang'];
@@ -881,7 +950,7 @@ class OrderModel {
         parsedPaymentProof != '[]' && 
         parsedPaymentProof != '""';
     // Jangan timpa status pending jika record pembayaran memang ada di database (misal tunai/cash atau bukti array)
-    if (parsedPaymentStatus.toLowerCase() == 'pending' && !hasValidProof && rawPayment == null) {
+    if (parsedPaymentStatus.toLowerCase() == 'pending' && !hasValidProof && effectivePaymentMap == null && paymentObj == null) {
       parsedPaymentStatus = 'unpaid';
     }
 
@@ -901,7 +970,7 @@ class OrderModel {
       total: parseTotal(),
       subtotal: computedTotal > 0 ? computedTotal : (orderJson['subtotal'] != null ? (double.tryParse(orderJson['subtotal'].toString())?.toInt() ?? 0) : 0),
       paymentMethod: () {
-        final p = orderJson['pembayaran'] as Map<String, dynamic>?;
+        final p = effectivePaymentMap;
         final rawLabel = (p?['metode_label'] ?? orderJson['metode_label'] ?? json['metode_label'] ?? '').toString().trim();
         if (rawLabel.isNotEmpty && rawLabel != '-') return rawLabel;
 

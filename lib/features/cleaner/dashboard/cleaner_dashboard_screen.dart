@@ -11,6 +11,7 @@ import 'dart:async';
 import '../jobs/cleaner_job_detail_screen.dart';
 import '../jobs/cleaner_job_list_screen.dart';
 import '../history/cleaner_history_screen.dart';
+import '../klaim/cleaner_klaim_screen.dart';
 import '../tukar_libur/screens/tukar_libur_screen.dart';
 import '../../attendance/screens/attendance_screen.dart';
 import '../../operasional/screens/operasional_pengumuman_screen.dart';
@@ -907,6 +908,16 @@ class _CleanerDashboardScreenState extends State<CleanerDashboardScreen>
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const CleanerHistoryScreen()),
+        ),
+      ),
+      _QuickActionItem(
+        title: 'Klaim & Parkir',
+        icon: Icons.confirmation_number_rounded,
+        color: const Color(0xFF0D9488),
+        bgColor: const Color(0xFFCCFBF1),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const CleanerKlaimScreen()),
         ),
       ),
       _QuickActionItem(

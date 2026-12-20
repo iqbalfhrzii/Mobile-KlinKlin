@@ -323,4 +323,139 @@ class HrdService {
     } catch (_) {}
     return null;
   }
+
+  // --- Klaim Cleaner (review Google & karcis parkir) ---
+
+  /// Daftar klaim cleaner untuk diperiksa HRD beserta jumlah yang menunggu ACC
+  /// dan tarif review yang berlaku. Mengembalikan map agar layar bisa menampilkan
+  /// ringkasan tanpa permintaan tambahan.
+  Future<Map<String, dynamic>> fetchKlaimCleaner({
+    String? jenis,
+    String? status,
+    int? cabangId,
+    String? bulan,
+    String? search,
+  }) async {
+    try {
+      final response = await _dio.get('/hrd/klaim', queryParameters: {
+        if (jenis != null && jenis.isNotEmpty) 'jenis': jenis,
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (cabangId != null) 'cabang_id': cabangId,
+        if (bulan != null && bulan.isNotEmpty) 'bulan': bulan,
+        if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      }).timeout(const Duration(seconds: 20));
+
+      final resBody = response.data;
+      if (resBody['status'] == true) {
+        final rawList = resBody['data'] is Map ? resBody['data']['data'] as List? : null;
+        final menunggu = resBody['menunggu'] is Map ? resBody['menunggu'] as Map : const {};
+
+        final rawTarif = _toInt(resBody['tarif_review']);
+        return {
+          'data': (rawList ?? [])
+              .whereType<Map>()
+              .map((e) => KlaimCleanerModel.fromJson(Map<String, dynamic>.from(e)))
+              .toList(),
+          'menunggu_review': _toInt(menunggu['review']),
+          'menunggu_parkir': _toInt(menunggu['parkir']),
+          'tarif_review': rawTarif > 0 ? rawTarif : KlaimCleanerModel.defaultTarifReview,
+          'cabangs': resBody['cabangs'] is List ? resBody['cabangs'] as List : const [],
+        };
+      }
+    } on DioException catch (e) {
+      throw Exception(_pesanError(e, 'Gagal mengambil data klaim cleaner'));
+    } catch (_) {}
+
+    return {
+      'data': <KlaimCleanerModel>[],
+      'menunggu_review': 0,
+      'menunggu_parkir': 0,
+      'tarif_review': KlaimCleanerModel.defaultTarifReview,
+      'cabangs': const [],
+    };
+  }
+
+  /// ACC klaim. [nominal] boleh dikosongkan: backend memakai tarif review untuk
+  /// jenis review, atau nominal yang diajukan cleaner untuk karcis parkir.
+  Future<void> setujuiKlaim(int klaimId, {int? nominal, String? catatan}) async {
+    try {
+      final response = await _dio.post(
+        '/hrd/klaim/$klaimId/setujui',
+        data: {
+          if (nominal != null) 'nominal': nominal,
+          if (catatan != null && catatan.trim().isNotEmpty) 'catatan': catatan.trim(),
+        },
+      ).timeout(const Duration(seconds: 20));
+
+      if (response.data['status'] != true) {
+        throw Exception(response.data['message'] ?? 'Gagal menyetujui klaim');
+      }
+    } on DioException catch (e) {
+      throw Exception(_pesanError(e, 'Gagal menyetujui klaim'));
+    }
+  }
+
+  /// Tolak klaim. [alasan] wajib diisi — backend menolak alasan kosong.
+  Future<void> tolakKlaim(int klaimId, String alasan) async {
+    try {
+      final response = await _dio.post(
+        '/hrd/klaim/$klaimId/tolak',
+        data: {'catatan': alasan.trim()},
+      ).timeout(const Duration(seconds: 20));
+
+      if (response.data['status'] != true) {
+        throw Exception(response.data['message'] ?? 'Gagal menolak klaim');
+      }
+    } on DioException catch (e) {
+      throw Exception(_pesanError(e, 'Gagal menolak klaim'));
+    }
+  }
+
+  Future<int> fetchTarifReview() async {
+    try {
+      final response = await _dio.get('/hrd/klaim/tarif-review').timeout(const Duration(seconds: 12));
+      if (response.data['status'] == true && response.data['data'] is Map) {
+        return _toInt(response.data['data']['nominal']);
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  Future<void> aturTarifReview(int nominal) async {
+    try {
+      final response = await _dio.post(
+        '/hrd/klaim/tarif-review',
+        data: {'nominal': nominal},
+      ).timeout(const Duration(seconds: 20));
+
+      if (response.data['status'] != true) {
+        throw Exception(response.data['message'] ?? 'Gagal menyimpan tarif review');
+      }
+    } on DioException catch (e) {
+      throw Exception(_pesanError(e, 'Gagal menyimpan tarif review'));
+    }
+  }
+
+  static int _toInt(dynamic value) {
+    if (value == null) return 0;
+    return double.tryParse(value.toString())?.toInt() ?? 0;
+  }
+
+  /// Terjemahkan error Dio menjadi pesan Indonesia, termasuk pesan validasi backend.
+  String _pesanError(DioException e, String fallback) {
+    final data = e.response?.data;
+    if (data is Map) {
+      final errors = data['errors'];
+      if (errors is Map && errors.isNotEmpty) {
+        final pertama = errors.values.first;
+        if (pertama is List && pertama.isNotEmpty) return pertama.first.toString();
+        return pertama.toString();
+      }
+      if (data['message'] != null) return data['message'].toString();
+    }
+    if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.receiveTimeout) {
+      return 'Koneksi server lambat. Silakan coba lagi.';
+    }
+    return fallback;
+  }
 }

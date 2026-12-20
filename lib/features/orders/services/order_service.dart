@@ -31,7 +31,13 @@ class OrderService {
       final prefs = await SharedPreferences.getInstance();
       final userCabangId = prefs.getInt('user_cabang_id');
       final role = (prefs.getString('user_role') ?? '').toLowerCase();
-      final isGlobal = role.contains('superadmin') || role.contains('ceo') || role.contains('owner') || role.contains('marketing') || role.contains('operasional');
+      final isGlobal = role.contains('superadmin') ||
+          role.contains('ceo') ||
+          role.contains('owner') ||
+          role.contains('marketing') ||
+          role.contains('operasional') ||
+          role.contains('finance') ||
+          role.contains('hrd');
 
       if (cabangId == null && userCabangId != null && userCabangId > 0 && !isGlobal) {
         cabangId = userCabangId;
@@ -410,6 +416,30 @@ class OrderService {
         throw Exception('Gagal mengubah bonus: $errMsg');
       }
       throw Exception('Gagal mengubah bonus: $e');
+    }
+  }
+
+  /// Hapus Bonus Manual cleaner (hanya sebelum status bonus selesai)
+  Future<void> deleteManualBonus(String bonusId) async {
+    try {
+      final response = await _dio.delete('/bonus-cleaners/$bonusId');
+      if (response.data is Map && response.data['status'] == false) {
+        throw Exception(response.data['message'] ?? 'Gagal menghapus bonus');
+      }
+    } catch (e) {
+      if (e is DioException) {
+        final resData = e.response?.data;
+        String errMsg = 'Terjadi kesalahan sistem';
+        if (resData is Map && resData.containsKey('message')) {
+          errMsg = resData['message'].toString();
+        } else if (resData != null) {
+          errMsg = 'Status ${e.response?.statusCode}: format response tidak dikenali';
+        } else {
+          errMsg = e.message ?? 'Unknown DioException';
+        }
+        throw Exception('Gagal menghapus bonus: $errMsg');
+      }
+      throw Exception('Gagal menghapus bonus: $e');
     }
   }
 

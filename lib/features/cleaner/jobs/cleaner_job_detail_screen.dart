@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,8 +10,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/whatsapp_icon.dart';
 import '../../../core/widgets/gradient_header.dart';
 import '../../../core/widgets/badges.dart';
+import '../../../core/widgets/file_attachment_preview.dart';
 import '../../../core/utils/timezone_helper.dart';
 import '../services/cleaner_job_service.dart';
+import '../services/cleaner_klaim_service.dart';
 
 class CleanerJobDetailScreen extends StatefulWidget {
   const CleanerJobDetailScreen({super.key, required this.job});
@@ -22,6 +25,7 @@ class CleanerJobDetailScreen extends StatefulWidget {
 
 class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
   final CleanerJobService _service = CleanerJobService();
+  final CleanerKlaimService _klaimService = CleanerKlaimService();
   late Map<String, dynamic> _job;
   bool _isLoading = false;
   bool _hasChanged = false;
@@ -30,6 +34,13 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
   Timer? _durationTimer;
   String _durationDisplay = '00:00:00';
   DateTime? _workStartTime;
+
+  /// Progres unggah video dalam persen, dipisah per tipe ('start' / 'finish')
+  /// agar keduanya bisa dipantau sendiri-sendiri di halaman detail.
+  final Map<String, int> _videoProgress = {};
+  final Map<String, bool> _videoUploading = {};
+  /// Sedang menghapus video per tipe — dibedakan dari unggah agar teks statusnya akurat.
+  final Map<String, bool> _videoMenghapus = {};
 
   @override
   void initState() {
@@ -2026,6 +2037,13 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                               ),
                               const SizedBox(height: 16),
                             ],
+
+                            // Bukti Review & Karcis Parkir (diperiksa HRD, lalu masuk slip gaji)
+                            _buildKlaimSection(status),
+                            const SizedBox(height: 20),
+
+                            // Video sebelum/sesudah pengerjaan
+                            _buildVideoSection(status),
                           ],
                         ),
                       ),
@@ -2160,6 +2178,933 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
         ],
       ),
     );
+  }
+
+  // ================= BUKTI REVIEW & KARCIS PARKIR =================
+  //
+  // Cleaner mengirim bukti review Google / foto karcis parkir + nominal. HRD
+  // memeriksa dan melakukan ACC, lalu nominalnya masuk ke slip gaji. Aturan
+  // boleh-tidaknya mengajukan mengikuti App\Services\KlaimCleanerService::ajukan:
+  // review hanya setelah pekerjaan selesai dan sekali per pesanan, sedangkan
+  // karcis parkir boleh sejak pekerjaan dimulai dan wajib berisi nominal.
+
+  Widget _buildKlaimSection(String? status) {
+    final klaims = (_job['klaims'] as List<dynamic>?) ?? const [];
+    final bolehParkir = status == 'in_progress' || status == 'finished';
+
+    // Review hanya boleh sekali per pesanan, kecuali pengajuan sebelumnya ditolak.
+    final adaReviewAktif = klaims.any((k) {
+      if (k is! Map || k['jenis'] != 'review') return false;
+      final s = (k['status'] ?? '').toString();
+      return s == 'menunggu' || s == 'disetujui';
+    });
+    final bolehReview = status == 'finished' && !adaReviewAktif;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle(
+          'Bukti Review & Karcis Parkir',
+          Icons.confirmation_number_rounded,
+          badgeText: klaims.isEmpty ? null : '${klaims.length} Pengajuan',
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Kirim bukti review Google atau foto karcis parkir Anda. Setelah disetujui HRD, nominalnya masuk ke slip gaji sebagai penggantian biaya.',
+                style: GoogleFonts.inter(fontSize: 12, color: AppColors.textMuted, height: 1.5),
+              ),
+              if (klaims.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                ...klaims.map((k) {
+                  if (k is! Map) return const SizedBox();
+                  return _buildKlaimTile(Map<String, dynamic>.from(k));
+                }),
+              ],
+              const SizedBox(height: 14),
+              if (!bolehParkir && !bolehReview)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF64748B)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Pengajuan dibuka setelah pekerjaan dimulai. Bukti review Google baru bisa dikirim setelah pekerjaan selesai.',
+                          style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B), height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Row(
+                  children: [
+                    if (bolehReview)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _isLoading ? null : () => _showKlaimSheet('review'),
+                          icon: const Icon(Icons.star_rate_rounded, size: 16),
+                          label: const Text('Review Google', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFD97706),
+                            side: const BorderSide(color: Color(0xFFFCD34D)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                        ),
+                      ),
+                    if (bolehReview && bolehParkir) const SizedBox(width: 10),
+                    if (bolehParkir)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _isLoading ? null : () => _showKlaimSheet('parkir'),
+                          icon: const Icon(Icons.local_parking_rounded, size: 16),
+                          label: const Text('Karcis Parkir', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF2563EB),
+                            side: const BorderSide(color: Color(0xFFBFDBFE)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildKlaimTile(Map<String, dynamic> klaim) {
+    final jenis = (klaim['jenis'] ?? '').toString();
+    final label = jenis == 'review' ? 'Review Google' : 'Karcis Parkir';
+    final status = (klaim['status'] ?? 'menunggu').toString();
+    final fotoUrl = (klaim['foto_url'] ?? '').toString();
+    final rawNominal = int.tryParse((klaim['nominal_disetujui'] ?? klaim['nominal_diajukan'] ?? 0).toString()) ?? 0;
+    final nominal = rawNominal > 0 ? rawNominal : (jenis == 'review' ? 5000 : 0);
+    final catatanHrd = (klaim['catatan_hrd'] ?? '').toString();
+    final catatanCleaner = (klaim['catatan_cleaner'] ?? '').toString();
+
+    late Color warna;
+    late Color bg;
+    late String teks;
+    if (status == 'disetujui') {
+      warna = const Color(0xFF059669);
+      bg = const Color(0xFFECFDF5);
+      teks = 'DISETUJUI HRD';
+    } else if (status == 'ditolak') {
+      warna = AppColors.error;
+      bg = const Color(0xFFFEF2F2);
+      teks = 'DITOLAK HRD';
+    } else {
+      warna = const Color(0xFFD97706);
+      bg = const Color(0xFFFFFBEB);
+      teks = 'MENUNGGU ACC HRD';
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: fotoUrl.isEmpty
+                    ? const Icon(Icons.image_outlined, size: 18, color: Color(0xFF94A3B8))
+                    : Image.network(
+                        fotoUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            const Icon(Icons.broken_image_outlined, size: 18, color: Color(0xFF94A3B8)),
+                      ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+                      child: Text(
+                        teks,
+                        style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: warna),
+                      ),
+                    ),
+                    if (nominal > 0) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        _formatRupiah(nominal),
+                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: warna),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (catatanHrd.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: status == 'ditolak' ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: status == 'ditolak' ? const Color(0xFFFECACA) : const Color(0xFFA7F3D0),
+                ),
+              ),
+              child: Text(
+                'Catatan HRD: $catatanHrd',
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: status == 'ditolak' ? const Color(0xFF991B1B) : const Color(0xFF065F46),
+                ),
+              ),
+            ),
+          ],
+          if (catatanCleaner.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Catatan Anda: $catatanCleaner',
+              style: GoogleFonts.inter(fontSize: 11.5, color: AppColors.textMuted),
+            ),
+          ],
+          // Tombol aksi hanya untuk klaim yang belum diproses HRD: edit di kiri, hapus di kanan.
+          if (status == 'menunggu') ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoading ? null : () => _showKlaimSheet(jenis, klaim: klaim),
+                    icon: const Icon(Icons.edit_rounded, size: 15),
+                    label: const Text('Edit', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF2563EB),
+                      side: const BorderSide(color: Color(0xFFBFDBFE)),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoading ? null : () => _batalkanKlaim((klaim['id'] ?? '').toString()),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 15),
+                    label: const Text('Hapus', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      side: const BorderSide(color: Color(0xFFFECACA)),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Form pengajuan klaim. Bila [klaim] diisi, form berjalan sebagai mode edit:
+  /// foto boleh dibiarkan (pakai yang lama), nominal dan catatan terisi nilai saat ini.
+  void _showKlaimSheet(String jenis, {Map<String, dynamic>? klaim}) {
+    final picker = ImagePicker();
+    final bool modeEdit = klaim != null;
+    File? foto;
+    final nominalCtrl = TextEditingController(
+      text: modeEdit
+          ? (int.tryParse((klaim['nominal_diajukan'] ?? 0).toString()) ?? 0) > 0
+              ? (klaim['nominal_diajukan']).toString()
+              : ''
+          : '',
+    );
+    final catatanCtrl = TextEditingController(
+      text: modeEdit ? (klaim['catatan_cleaner'] ?? '').toString() : '',
+    );
+    final fotoLamaUrl = modeEdit ? (klaim['foto_url'] ?? '').toString() : '';
+    bool mengirim = false;
+    int progres = 0;
+
+    showModalBottomSheet(
+      useSafeArea: true,
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            Future<void> ambilFoto(ImageSource source) async {
+              final picked = await picker.pickImage(source: source, imageQuality: 80, maxWidth: 1600);
+              if (picked != null) {
+                setSheetState(() => foto = File(picked.path));
+              }
+            }
+
+            Future<void> kirim() async {
+              if (!modeEdit && foto == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Foto bukti wajib diunggah'), backgroundColor: AppColors.error),
+                );
+                return;
+              }
+
+              int? nominal;
+              if (jenis == 'parkir') {
+                nominal = int.tryParse(nominalCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''));
+                if (nominal == null || nominal < 1) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Nominal parkir wajib diisi'), backgroundColor: AppColors.error),
+                  );
+                  return;
+                }
+                if (nominal > 1000000) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Nominal parkir maksimal Rp1.000.000'), backgroundColor: AppColors.error),
+                  );
+                  return;
+                }
+              }
+
+              setSheetState(() {
+                mengirim = true;
+                progres = 0;
+              });
+              try {
+                void lapor(int dikirim, int total) {
+                  if (total <= 0) return;
+                  final persen = ((dikirim / total) * 100).clamp(0, 100).round();
+                  if (!context.mounted) return;
+                  setSheetState(() => progres = persen);
+                }
+
+                if (modeEdit) {
+                  await _klaimService.perbaruiKlaim(
+                    int.parse(klaim['id'].toString()),
+                    foto: foto,
+                    nominal: nominal,
+                    catatan: catatanCtrl.text,
+                    onProgress: lapor,
+                  );
+                } else {
+                  await _klaimService.kirimKlaim(
+                    _job['id'],
+                    jenis: jenis,
+                    foto: foto!,
+                    nominal: nominal,
+                    catatan: catatanCtrl.text,
+                    onProgress: lapor,
+                  );
+                }
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                if (!mounted) return;
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(
+                    content: Text(modeEdit
+                        ? 'Klaim berhasil diperbarui dan tetap menunggu ACC HRD'
+                        : 'Klaim terkirim dan menunggu ACC HRD'),
+                    backgroundColor: AppColors.statusDone,
+                  ),
+                );
+                _hasChanged = true;
+                await _refreshDetail();
+              } catch (e) {
+                if (!context.mounted) return;
+                setSheetState(() => mengirim = false);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: AppColors.error),
+                );
+              }
+            }
+
+            return Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 16,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(color: const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(2)),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      modeEdit
+                          ? 'Ubah ${jenis == 'review' ? 'Bukti Review Google' : 'Karcis Parkir'}'
+                          : (jenis == 'review' ? 'Bukti Review Google' : 'Foto Karcis Parkir'),
+                      style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      modeEdit
+                          ? (jenis == 'review'
+                              ? 'Perbarui bukti atau catatan. Nominal mengikuti tarif yang ditetapkan HRD.'
+                              : 'Perbarui foto karcis, nominal, atau catatan Anda.')
+                          : (jenis == 'review'
+                              ? 'Unggah tangkapan layar ulasan yang Anda berikan. Nominal mengikuti tarif yang ditetapkan HRD.'
+                              : 'Unggah foto karcis parkir beserta nominal biaya yang Anda bayarkan.'),
+                      style: GoogleFonts.inter(fontSize: 12, color: AppColors.textMuted, height: 1.5),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Pratinjau / pemilih foto
+                    GestureDetector(
+                      onTap: mengirim
+                          ? null
+                          : () async {
+                              final source = await showModalBottomSheet<ImageSource>(
+                                context: context,
+                                builder: (c) => SafeArea(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ListTile(
+                                        leading: const Icon(Icons.photo_camera_rounded),
+                                        title: const Text('Ambil dari Kamera'),
+                                        onTap: () => Navigator.pop(c, ImageSource.camera),
+                                      ),
+                                      ListTile(
+                                        leading: const Icon(Icons.photo_library_rounded),
+                                        title: const Text('Pilih dari Galeri'),
+                                        onTap: () => Navigator.pop(c, ImageSource.gallery),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                              if (source != null) await ambilFoto(source);
+                            },
+                      child: Container(
+                        width: double.infinity,
+                        height: 170,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: foto != null
+                            ? Image.file(foto!, fit: BoxFit.cover)
+                            // Mode edit tanpa foto baru: tampilkan bukti lama agar tidak terlihat kosong.
+                            : (modeEdit && fotoLamaUrl.isNotEmpty)
+                                ? Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Image.network(
+                                        fotoLamaUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => const Center(
+                                          child: Icon(Icons.image_outlined, size: 30, color: Color(0xFF94A3B8)),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        left: 8,
+                                        bottom: 8,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.6),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            'Foto saat ini — ketuk untuk ganti',
+                                            style: GoogleFonts.inter(fontSize: 10, color: Colors.white),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.add_a_photo_rounded, size: 34, color: Color(0xFF94A3B8)),
+                                      const SizedBox(height: 8),
+                                      Text('Ketuk untuk mengunggah foto',
+                                          style: GoogleFonts.inter(fontSize: 12.5, color: AppColors.textMuted)),
+                                    ],
+                                  ),
+                      ),
+                    ),
+
+                    if (jenis == 'parkir') ...[
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: nominalCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Nominal parkir',
+                          prefixText: 'Rp ',
+                          helperText: 'Contoh: 5000',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: catatanCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Catatan (opsional)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // Saat mengirim, tampilkan progres unggah dalam persen supaya
+                    // pengguna tahu prosesnya berjalan, bukan sekadar berputar.
+                    if (mengirim) ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Mengunggah…',
+                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                          ),
+                          Text(
+                            '$progres%',
+                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: progres <= 0 ? null : progres / 100,
+                          minHeight: 8,
+                          backgroundColor: const Color(0xFFE2E8F0),
+                          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: mengirim ? null : kirim,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: Text(
+                          mengirim
+                              ? (progres > 0 ? 'Mengunggah $progres%' : 'Menyiapkan…')
+                              : (modeEdit ? 'Simpan Perubahan' : 'Kirim ke HRD'),
+                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _batalkanKlaim(String klaimId) async {
+    final id = int.tryParse(klaimId);
+    if (id == null) return;
+
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Batalkan pengajuan?', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold)),
+        content: Text('Pengajuan ini akan dihapus dan tidak masuk ke slip gaji.',
+            style: GoogleFonts.inter(fontSize: 13)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tidak')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Batalkan', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (konfirmasi != true) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await _klaimService.batalkanKlaim(id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pengajuan dibatalkan'), backgroundColor: AppColors.statusDone),
+      );
+      _hasChanged = true;
+      await _refreshDetail();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  // ================= VIDEO SEBELUM / SESUDAH =================
+
+  Widget _buildVideoSection(String? status) {
+    final videos = (_job['videos'] as List<dynamic>?) ?? const [];
+    Map<String, dynamic>? videoUntuk(String tipe) {
+      for (final v in videos) {
+        if (v is Map && v['tipe'] == tipe) return Map<String, dynamic>.from(v);
+      }
+      return null;
+    }
+
+    final bolehStart = status == 'in_progress' || status == 'finished';
+    final bolehFinish = status == 'finished';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('Video Pengerjaan', Icons.videocam_rounded, badgeText: 'Opsional'),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Unggah video kondisi sebelum dan sesudah pengerjaan sebagai bukti tambahan selain foto. Maksimal 45MB per video.',
+                style: GoogleFonts.inter(fontSize: 12, color: AppColors.textMuted, height: 1.5),
+              ),
+              const SizedBox(height: 14),
+              _buildVideoRow('Sebelum (Start)', 'start', videoUntuk('start'), bolehStart),
+              const SizedBox(height: 10),
+              _buildVideoRow('Sesudah (Finish)', 'finish', videoUntuk('finish'), bolehFinish),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVideoRow(String judul, String tipe, Map<String, dynamic>? video, bool bolehUnggah) {
+    final videoUrl = (video?['video_url'] ?? '').toString();
+    final adaVideo = videoUrl.isNotEmpty;
+    final mengunggah = _videoUploading[tipe] == true;
+    final menghapus = _videoMenghapus[tipe] == true;
+    final progres = _videoProgress[tipe] ?? 0;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: adaVideo ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  adaVideo ? Icons.videocam_rounded : Icons.videocam_off_rounded,
+                  size: 18,
+                  color: adaVideo ? const Color(0xFF059669) : const Color(0xFF94A3B8),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(judul, style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A))),
+                    const SizedBox(height: 2),
+                    Text(
+                      menghapus
+                          ? 'Menghapus…'
+                          : (mengunggah
+                              ? 'Mengunggah… $progres%'
+                              : (adaVideo ? 'Sudah diunggah' : 'Belum ada video')),
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: (mengunggah || menghapus) ? AppColors.primary : AppColors.textMuted,
+                        fontWeight: (mengunggah || menghapus) ? FontWeight.w600 : FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          // Aksi: lihat dulu videonya sebelum memutuskan ganti atau hapus.
+          if (adaVideo && !mengunggah && !menghapus) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => FileAttachmentPreview.showPreview(
+                      context,
+                      filePath: videoUrl,
+                      title: judul,
+                    ),
+                    icon: const Icon(Icons.play_circle_outline_rounded, size: 15),
+                    label: const Text('Putar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF2563EB),
+                      side: const BorderSide(color: Color(0xFFBFDBFE)),
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                    ),
+                  ),
+                ),
+                if (bolehUnggah) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pilihVideo(tipe),
+                      icon: const Icon(Icons.refresh_rounded, size: 15),
+                      label: const Text('Ganti', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFD97706),
+                        side: const BorderSide(color: Color(0xFFFCD34D)),
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _hapusVideo(tipe, judul),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 15),
+                      label: const Text('Hapus', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.error,
+                        side: const BorderSide(color: Color(0xFFFECACA)),
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+
+          // Belum ada video tapi sudah boleh unggah.
+          if (!adaVideo && !mengunggah && !menghapus && bolehUnggah) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _pilihVideo(tipe),
+                icon: const Icon(Icons.upload_rounded, size: 15),
+                label: const Text('Unggah Video', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: Color(0xFFBFDBFE)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+              ),
+            ),
+          ],
+
+          // Bar progres unggah, tampil selama proses berjalan.
+          if (mengunggah) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: progres <= 0 ? null : progres / 100,
+                minHeight: 6,
+                backgroundColor: const Color(0xFFE2E8F0),
+                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _hapusVideo(String tipe, String judul) async {
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Hapus video $judul?', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold)),
+        content: Text(
+          'Video ini akan dihapus permanen. Anda bisa mengunggah ulang selama pekerjaan masih berjalan.',
+          style: GoogleFonts.inter(fontSize: 13, height: 1.5),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tidak')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (konfirmasi != true) return;
+
+    setState(() => _videoMenghapus[tipe] = true);
+    try {
+      await _klaimService.hapusVideo(_job['id'], tipe: tipe);
+      if (!mounted) return;
+      setState(() => _videoMenghapus[tipe] = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Video dihapus'), backgroundColor: AppColors.statusDone),
+      );
+      _hasChanged = true;
+      await _refreshDetail();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _videoMenghapus[tipe] = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _pilihVideo(String tipe) async {
+    try {
+      final hasil = await FilePicker.platform.pickFiles(
+        type: FileType.video,
+        allowMultiple: false,
+        withData: false,
+      );
+      final path = hasil?.files.single.path;
+      if (path == null) return;
+
+      final ukuran = await File(path).length();
+      if (ukuran > 45 * 1024 * 1024) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ukuran video maksimal 45MB'), backgroundColor: AppColors.error),
+        );
+        return;
+      }
+
+      setState(() {
+        _videoUploading[tipe] = true;
+        _videoProgress[tipe] = 0;
+      });
+
+      await _klaimService.uploadVideo(
+        _job['id'],
+        tipe: tipe,
+        video: File(path),
+        onProgress: (dikirim, total) {
+          if (total <= 0 || !mounted) return;
+          setState(() {
+            _videoProgress[tipe] = ((dikirim / total) * 100).clamp(0, 100).round();
+          });
+        },
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _videoUploading[tipe] = false;
+        _videoProgress[tipe] = 0;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Video berhasil diunggah'), backgroundColor: AppColors.statusDone),
+      );
+      _hasChanged = true;
+      await _refreshDetail();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _videoUploading[tipe] = false;
+        _videoProgress[tipe] = 0;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: AppColors.error),
+      );
+    }
   }
 }
 

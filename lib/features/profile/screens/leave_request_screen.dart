@@ -1610,7 +1610,7 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
     final startStr = item['tanggal_mulai']?.toString();
     final endStr = item['tanggal_selesai']?.toString();
     final alasan = item['alasan']?.toString() ?? '-';
-    final adminNote = item['catatan_admin']?.toString();
+    final adminNote = (item['catatan_hrd'] ?? item['catatan_admin'] ?? item['catatan'])?.toString().trim();
     final hasPhoto = item['bukti_foto'] != null || item['bukti_foto_url'] != null;
 
     final statusColor = _getStatusColor(status);
@@ -1760,8 +1760,8 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
                   ),
                 ),
 
-                // Rejection Reason Box if Rejected
-                if (status.toLowerCase().contains('tolak') && adminNote != null && adminNote.isNotEmpty) ...[
+                // Catatan HRD jika Ditolak / Dibatalkan
+                if ((statusLabel == 'DITOLAK' || statusLabel == 'DIBATALKAN') && adminNote != null && adminNote.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -1777,7 +1777,7 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Alasan Ditolak: $adminNote',
+                            'Catatan HRD: $adminNote',
                             style: GoogleFonts.inter(
                               fontSize: 11.5,
                               color: const Color(0xFF7F1D1D),
@@ -1891,7 +1891,7 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
     final startStr = item['tanggal_mulai']?.toString();
     final endStr = item['tanggal_selesai']?.toString();
     final alasan = item['alasan']?.toString() ?? '-';
-    final adminNote = item['catatan_admin']?.toString();
+    final adminNote = (item['catatan_hrd'] ?? item['catatan_admin'] ?? item['catatan'])?.toString().trim();
     final photoUrl = item['bukti_foto_url'] ?? item['bukti_foto'];
 
     String? formattedCreatedAt;
@@ -1921,7 +1921,7 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) {
-        return Container(
+        return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -2003,7 +2003,9 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
                     Icon(
                       statusLabel == 'DISETUJUI'
                           ? Icons.check_circle_rounded
-                          : (statusLabel == 'DITOLAK' ? Icons.cancel_rounded : Icons.pending_rounded),
+                          : ((statusLabel == 'DITOLAK' || statusLabel == 'DIBATALKAN')
+                              ? Icons.cancel_rounded
+                              : Icons.pending_rounded),
                       color: statusColor,
                       size: 20,
                     ),
@@ -2042,7 +2044,11 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
 
               if (adminNote != null && adminNote.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                _buildDetailRow('Catatan Admin / HRD', adminNote, isWarning: true),
+                _buildDetailRow(
+                  'Catatan HRD',
+                  adminNote,
+                  isWarning: statusLabel == 'DITOLAK' || statusLabel == 'DIBATALKAN',
+                ),
               ],
 
               if (formattedCreatedAt != null) ...[

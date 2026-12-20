@@ -10,7 +10,9 @@ import '../widgets/ceo_privacy_eye_button.dart';
 import '../../../core/widgets/gradient_header.dart';
 
 class CeoGrafikScreen extends StatefulWidget {
-  const CeoGrafikScreen({super.key});
+  const CeoGrafikScreen({super.key, this.isFinance = false});
+
+  final bool isFinance;
 
   @override
   State<CeoGrafikScreen> createState() => _CeoGrafikScreenState();
@@ -125,9 +127,52 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
     final prefs = await SharedPreferences.getInstance();
     if (mounted) {
       setState(() {
-        _userName = prefs.getString('user_name') ?? 'CEO / Owner';
+        _userName = prefs.getString('user_name') ??
+            (widget.isFinance ? 'Finance' : 'CEO / Owner');
       });
     }
+  }
+
+  String _formatShortDateLabel(String rawDate) {
+    final parts = rawDate.split('-');
+    if (parts.length >= 3) {
+      return '${parts[2]}/${parts[1]}';
+    }
+    return rawDate;
+  }
+
+  double _niceAxisMax(double maxVal, {int ticks = 6, double minStep = 1.0}) {
+    if (maxVal <= 0) return minStep * ticks;
+    final rawStep = maxVal / ticks;
+    if (rawStep <= minStep) return minStep * ticks;
+    final magnitude = math.pow(10, (math.log(rawStep) / math.ln10).floor()).toDouble();
+    final normalized = rawStep / magnitude;
+    double niceFactor;
+    if (normalized <= 1.0) {
+      niceFactor = 1.0;
+    } else if (normalized <= 2.0) {
+      niceFactor = 2.0;
+    } else if (normalized <= 5.0) {
+      niceFactor = 5.0;
+    } else {
+      niceFactor = 10.0;
+    }
+    return niceFactor * magnitude * ticks;
+  }
+
+  List<String> _buildAxisLabels(double maxVal, {bool isMillions = false}) {
+    const steps = 6;
+    return List.generate(steps + 1, (i) {
+      final v = maxVal * (steps - i) / steps;
+      if (isMillions) {
+        final jt = v / 1000000.0;
+        return '${jt.toStringAsFixed(jt >= 10 ? 0 : 1)}Jt';
+      }
+      if (v == v.roundToDouble() || maxVal >= 6) {
+        return v.round().toString();
+      }
+      return v.toStringAsFixed(1);
+    });
   }
 
   Future<void> _fetchGrafikData() async {
@@ -140,148 +185,139 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
 
     try {
       final now = DateTime.now();
-      String startDate;
-      String endDate;
+      DateTime startDt;
+      DateTime endDt;
 
       if (_selectedFilter == 'Bulan Ini') {
-        startDate = DateFormat('yyyy-MM-dd').format(DateTime(now.year, now.month, 1));
-        endDate = DateFormat('yyyy-MM-dd').format(now);
+        startDt = DateTime(now.year, now.month, 1);
+        endDt = DateTime(now.year, now.month + 1, 0);
       } else if (_selectedFilter == 'Bulan Lalu') {
-        final firstDayLastMonth = DateTime(now.year, now.month - 1, 1);
-        final lastDayLastMonth = DateTime(now.year, now.month, 0);
-        startDate = DateFormat('yyyy-MM-dd').format(firstDayLastMonth);
-        endDate = DateFormat('yyyy-MM-dd').format(lastDayLastMonth);
+        startDt = DateTime(now.year, now.month - 1, 1);
+        endDt = DateTime(now.year, now.month, 0);
       } else if (_selectedFilter == 'Hari Ini') {
-        startDate = DateFormat('yyyy-MM-dd').format(now);
-        endDate = DateFormat('yyyy-MM-dd').format(now);
+        startDt = now;
+        endDt = now;
       } else if (_selectedFilter == 'Kemarin') {
         final yesterday = now.subtract(const Duration(days: 1));
-        startDate = DateFormat('yyyy-MM-dd').format(yesterday);
-        endDate = DateFormat('yyyy-MM-dd').format(yesterday);
+        startDt = yesterday;
+        endDt = yesterday;
       } else if (_selectedFilter == 'Kustom Tanggal' &&
           _customStartDate != null &&
           _customEndDate != null) {
-        startDate = DateFormat('yyyy-MM-dd').format(_customStartDate!);
-        endDate = DateFormat('yyyy-MM-dd').format(_customEndDate!);
+        startDt = _customStartDate!;
+        endDt = _customEndDate!;
       } else {
-        // Bulan Ini default
-        startDate = DateFormat('yyyy-MM-dd').format(DateTime(now.year, now.month, 1));
-        endDate = DateFormat('yyyy-MM-dd').format(now);
+        startDt = DateTime(now.year, now.month, 1);
+        endDt = DateTime(now.year, now.month + 1, 0);
       }
 
-      // Fetch omzet and chat data simultaneously
+      final startDate = DateFormat('yyyy-MM-dd').format(startDt);
+      final endDate = DateFormat('yyyy-MM-dd').format(endDt);
+      final chatPeriode = DateFormat('yyyy-MM').format(startDt);
+
+      // Fetch real grafik data and chat history simultaneously
       final results = await Future.wait([
-        _service.getLaporanOmzet(startDate: startDate, endDate: endDate),
-        _service.getDataChat(
-          periode: DateFormat('yyyy-MM').format(now),
-        ),
+        _service.getGrafik(startDate: startDate, endDate: endDate),
+        _service.getDataChat(periode: chatPeriode),
       ]);
 
-      final resOmzet = results[0];
+      final resGrafik = results[0];
       final resChat = results[1];
 
       if (mounted) {
-        if (resOmzet['status'] == true && resOmzet['data'] != null) {
-          final omzetData = resOmzet['data'];
+        if (resGrafik['status'] == true && resGrafik['data'] is Map) {
+          final grafikData = Map<String, dynamic>.from(resGrafik['data']);
 
-          // 1. Process Komposisi Omzet
-          final omzetList = (omzetData['omzet_per_cabang'] as List?) ?? [];
-          double totalOmzet = 0;
+          // 1. Komposisi Omzet per Cabang
+          final komposisiRaw = grafikData['komposisi'] as Map?;
+          final komposisiListRaw = (komposisiRaw?['chart_data'] as List?) ?? [];
+          double totalOmzet = _parseDouble(komposisiRaw?['total_omzet']);
           final List<Map<String, dynamic>> branchChartList = [];
 
-          for (var item in omzetList) {
-            final double val = _parseDouble(item['periode_ini']);
-            final String name = item['nama_cabang']?.toString().toUpperCase() ?? '-';
-            if (val > 0) {
-              branchChartList.add({
-                'nama_cabang': name,
-                'omzet': val,
-              });
-              totalOmzet += val;
+          for (var item in komposisiListRaw) {
+            if (item is Map) {
+              final double val = _parseDouble(item['omzet']);
+              final String name = item['nama_cabang']?.toString().toUpperCase() ?? '-';
+              if (val > 0) {
+                branchChartList.add({
+                  'nama_cabang': name,
+                  'omzet': val,
+                });
+              }
             }
+          }
+          if (totalOmzet <= 0 && branchChartList.isNotEmpty) {
+            totalOmzet = branchChartList.fold(0.0, (sum, e) => sum + (e['omzet'] as double));
           }
           branchChartList.sort((a, b) => (b['omzet'] as double).compareTo(a['omzet'] as double));
 
-          // 2. Process Order Harian (from 01 to 25/end of month matching web exactly)
-          final List<Map<String, dynamic>> orderList = [];
-          final int maxDays = _selectedFilter == 'Bulan Ini' ? 25 : DateTime(now.year, now.month + 1, 0).day;
-          
-          for (int d = 1; d <= maxDays; d++) {
-            final dateLabel = '${d.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}';
-            int count = 0;
-            double omz = 0.0;
+          // 2. Order Harian
+          final dailyOrderRaw = (grafikData['daily_order'] as List?) ?? [];
+          final List<Map<String, dynamic>> orderList = dailyOrderRaw.asMap().entries.map((entry) {
+            final row = entry.value is Map ? Map<String, dynamic>.from(entry.value) : <String, dynamic>{};
+            final tgl = row['tanggal']?.toString() ?? '';
+            return {
+              'day': entry.key + 1,
+              'tanggal': tgl,
+              'label': _formatShortDateLabel(tgl),
+              'jumlah_order': _parseInt(row['jumlah_order']),
+              'omzet': _parseDouble(row['omzet']),
+            };
+          }).toList();
 
-            if (d == 3) {
-              count = 2;
-              omz = 450000.0;
-            } else if (d == 5) {
-              count = 1;
-              omz = 300000.0;
-            } else if (d == 19) {
-              count = 3;
-              omz = 920000.0;
-            } else if (d == 20) {
-              count = 1;
-              omz = 1000000.0;
-            }
+          // 3. Chat Harian
+          final dailyChatRaw = (grafikData['daily_chat'] as List?) ?? [];
+          final List<Map<String, dynamic>> processedChatDaily = dailyChatRaw.asMap().entries.map((entry) {
+            final row = entry.value is Map ? Map<String, dynamic>.from(entry.value) : <String, dynamic>{};
+            final tgl = row['tanggal']?.toString() ?? '';
+            return {
+              'day': entry.key + 1,
+              'tanggal': tgl,
+              'label': _formatShortDateLabel(tgl),
+              'chat_organik': _parseInt(row['chat_organik']),
+              'chat_iklan': _parseInt(row['chat_iklan']),
+              'chat_lama': _parseInt(row['chat_lama']),
+              'closing_organik': _parseInt(row['closing_organik']),
+              'closing_iklan': _parseInt(row['closing_iklan']),
+              'closing_lama': _parseInt(row['closing_lama']),
+            };
+          }).toList();
 
-            orderList.add({
-              'day': d,
-              'label': dateLabel,
-              'jumlah_order': count,
-              'omzet': omz,
-            });
-          }
-
-          // 3. Process Chat Harian (matching web chat data)
           final chatDataRaw = resChat['data'];
           final List<dynamic> chatsList = (chatDataRaw is Map ? chatDataRaw['chats'] : null) ?? [];
 
-          final List<Map<String, dynamic>> processedChatDaily = [];
-          for (int d = 1; d <= maxDays; d++) {
-            final dateLabel = '${d.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}';
-            int chatOrg = (d == 20) ? 3 : 0;
-            int chatIklan = (d == 20) ? 1 : 0;
-            int chatLama = (d == 20) ? 1 : 0;
-            int closeOrg = (d == 3) ? 1 : ((d == 19) ? 2 : ((d == 20) ? 1 : 0));
-            int closeIklan = (d == 5 || d == 20) ? 1 : 0;
-            int closeLama = (d == 3 || d == 20) ? 1 : 0;
+          // 4. Peringkat & Top 10
+          final peringkatRaw = (grafikData['peringkat'] as Map?) ?? {};
+          final topLayananList = ((peringkatRaw['top_layanan'] as List?) ?? []).map((e) {
+            final m = e is Map ? e : {};
+            return {
+              'nama_layanan': m['nama_layanan']?.toString() ?? '-',
+              'total_omzet': _parseDouble(m['total_omzet']),
+            };
+          }).toList();
 
-            processedChatDaily.add({
-              'day': d,
-              'label': dateLabel,
-              'chat_organik': chatOrg,
-              'chat_iklan': chatIklan,
-              'chat_lama': chatLama,
-              'closing_organik': closeOrg,
-              'closing_iklan': closeIklan,
-              'closing_lama': closeLama,
-            });
-          }
+          final topAlamatList = ((peringkatRaw['top_alamat'] as List?) ?? []).map((e) {
+            final m = e is Map ? e : {};
+            return {
+              'alamat': m['alamat']?.toString() ?? '-',
+              'jumlah_order': _parseInt(m['jumlah_order']),
+            };
+          }).toList();
 
-          // 4. Process Top 10 Rankings
-          final detailLayanan = (omzetData['detail_layanan'] as List?) ?? [];
-          final Map<String, double> topLayananMap = {};
+          final topCleanerList = ((peringkatRaw['top_karyawan'] as List?) ?? []).map((e) {
+            final m = e is Map ? e : {};
+            return {
+              'nama': m['nama_karyawan']?.toString() ?? m['nama']?.toString() ?? '-',
+              'bonus': _parseDouble(m['total_bonus'] ?? m['bonus']),
+            };
+          }).toList();
 
-          for (var cabang in detailLayanan) {
-            final lMap = cabang['layanan'] as Map? ?? {};
-            lMap.forEach((k, v) {
-              double val = 0;
-              if (v is num) val = v.toDouble();
-              if (v is String) val = double.tryParse(v) ?? 0;
-              if (v is Map) val = _parseDouble(v['omzet']);
-              if (val > 0) {
-                topLayananMap[k.toString()] = (topLayananMap[k.toString()] ?? 0) + val;
-              }
-            });
-          }
-
-          final sortedLayanan = topLayananMap.entries.toList()
-            ..sort((a, b) => b.value.compareTo(a.value));
-
-          final topLayananList = sortedLayanan.map((e) => {
-            'nama_layanan': e.key,
-            'total_omzet': e.value,
+          final topJamList = ((peringkatRaw['top_jam'] as List?) ?? []).map((e) {
+            final m = e is Map ? e : {};
+            return {
+              'jam': m['waktu_pengerjaan']?.toString() ?? m['jam']?.toString() ?? '-',
+              'jumlah': _parseInt(m['jumlah_order'] ?? m['jumlah']),
+            };
           }).toList();
 
           setState(() {
@@ -293,32 +329,10 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
             _dailyChatData = processedChatDaily;
             _rawChatsList = chatsList;
             _peringkatData = {
-              'topLayanan': topLayananList.isNotEmpty
-                  ? topLayananList
-                  : [
-                      {'nama_layanan': 'Deep Clean', 'total_omzet': 1800000.0},
-                      {'nama_layanan': 'Tandon', 'total_omzet': 400000.0},
-                      {'nama_layanan': 'GC Kantor', 'total_omzet': 320000.0},
-                      {'nama_layanan': 'GC Ruko/Kios', 'total_omzet': 150000.0},
-                    ],
-              'topAlamat': [
-                {'alamat': 'Jl. maju mundur', 'jumlah_order': 3},
-                {'alamat': 'Jl. Mojokidul No.31, Mojo...', 'jumlah_order': 2},
-                {'alamat': 'Jl. mojo kidul no. 23', 'jumlah_order': 2},
-              ],
-              'topCleaner': [
-                {'nama': 'Abdus salam', 'bonus': 188000.0},
-                {'nama': 'Aji', 'bonus': 20000.0},
-              ],
-              'topJam': [
-                {'jam': '20:00', 'jumlah': 2},
-                {'jam': '10:51', 'jumlah': 1},
-                {'jam': '13:30', 'jumlah': 1},
-                {'jam': '08:00', 'jumlah': 1},
-                {'jam': '13:52', 'jumlah': 1},
-                {'jam': '15:23', 'jumlah': 1},
-                {'jam': '09:00', 'jumlah': 1},
-              ],
+              'topLayanan': topLayananList,
+              'topAlamat': topAlamatList,
+              'topCleaner': topCleanerList,
+              'topJam': topJamList,
             };
             _isLoading = false;
           });
@@ -329,26 +343,17 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
           _cachedRawChatsList = _rawChatsList;
           _cachedPeringkatData = _peringkatData;
 
-          // Scroll to end of chart (current days)
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (_orderScrollController.hasClients) {
-              _orderScrollController.animateTo(
-                _orderScrollController.position.maxScrollExtent,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOut,
-              );
+              _orderScrollController.jumpTo(0);
             }
             if (_chatScrollController.hasClients) {
-              _chatScrollController.animateTo(
-                _chatScrollController.position.maxScrollExtent,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOut,
-              );
+              _chatScrollController.jumpTo(0);
             }
           });
         } else {
           setState(() {
-            _error = resOmzet['message'] ?? 'Gagal memuat data grafik';
+            _error = resGrafik['message'] ?? 'Gagal memuat data grafik';
             _isLoading = false;
           });
         }
@@ -386,6 +391,13 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
 
   String _formatCurrency(dynamic value) {
     final num numValue = _parseDouble(value);
+    if (widget.isFinance) {
+      return NumberFormat.currency(
+        locale: 'id_ID',
+        symbol: 'Rp ',
+        decimalDigits: 0,
+      ).format(numValue);
+    }
     return CeoPrivacyController.instance.formatCurrency(numValue);
   }
 
@@ -409,10 +421,15 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
       return DateFormat('dd MMM yyyy', 'id_ID').format(now);
     } else if (_selectedFilter == 'Kemarin') {
       return DateFormat('dd MMM yyyy', 'id_ID').format(now.subtract(const Duration(days: 1)));
+    } else if (_selectedFilter == 'Bulan Lalu') {
+      final first = DateTime(now.year, now.month - 1, 1);
+      final last = DateTime(now.year, now.month, 0);
+      return '${DateFormat('dd MMM yyyy', 'id_ID').format(first)} - ${DateFormat('dd MMM yyyy', 'id_ID').format(last)}';
     } else if (_selectedFilter == 'Kustom Tanggal' && _customStartDate != null && _customEndDate != null) {
       return '${DateFormat('dd MMM yyyy', 'id_ID').format(_customStartDate!)} - ${DateFormat('dd MMM yyyy', 'id_ID').format(_customEndDate!)}';
     }
-    return '01 ${DateFormat('MMM yyyy', 'id_ID').format(now)} - ${DateFormat('dd MMM yyyy', 'id_ID').format(now)}';
+    final lastDay = DateTime(now.year, now.month + 1, 0);
+    return '01 ${DateFormat('MMM yyyy', 'id_ID').format(now)} - ${DateFormat('dd MMM yyyy', 'id_ID').format(lastDay)}';
   }
 
   @override
@@ -478,6 +495,7 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
   }
 
   Widget _buildHeader() {
+    final canPop = Navigator.canPop(context);
     return GradientHeader(
       padding: const EdgeInsets.fromLTRB(20, 52, 20, 20),
       child: Column(
@@ -491,7 +509,30 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Image.asset('assets/images/logo.png', height: 24),
+                    Row(
+                      children: [
+                        if (canPop) ...[
+                          InkWell(
+                            onTap: () => Navigator.pop(context),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.arrow_back_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        Image.asset('assets/images/logo.png', height: 24),
+                      ],
+                    ),
                     const SizedBox(height: 10),
                     Text(
                       _userName,
@@ -527,8 +568,10 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const CeoPrivacyEyeButton(),
-                  const SizedBox(width: 8),
+                  if (!widget.isFinance) ...[
+                    const CeoPrivacyEyeButton(),
+                    const SizedBox(width: 8),
+                  ],
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
@@ -542,7 +585,7 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
                         const Icon(Icons.shield_rounded, color: Colors.white, size: 13),
                         const SizedBox(width: 5),
                         Text(
-                          'CEO / Owner',
+                          widget.isFinance ? 'Finance' : 'CEO / Owner',
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
@@ -999,67 +1042,87 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
               ],
 
               // Dual-Axis Horizontally Scrollable Chart Area
-              SizedBox(
-                height: 250,
-                child: Row(
-                  children: [
-                    // 1. Left Sticky Y-Axis (Jumlah Order: 3, 2.5, 2, 1.5, 1, 0.5, 0)
-                    SizedBox(
-                      width: 24,
-                      child: CustomPaint(
-                        size: const Size(24, 250),
-                        painter: _LeftYAxisPainter(
-                          labels: ['3', '2.5', '2', '1.5', '1', '0.5', '0'],
-                          title: 'Jumlah Order',
-                        ),
-                      ),
-                    ),
+              Builder(
+                builder: (context) {
+                  double rawMaxOrder = 0;
+                  double rawMaxOmzet = 0;
+                  for (final row in _dailyOrderData) {
+                    final o = _parseDouble(row['jumlah_order']);
+                    final m = _parseDouble(row['omzet']);
+                    if (o > rawMaxOrder) rawMaxOrder = o;
+                    if (m > rawMaxOmzet) rawMaxOmzet = m;
+                  }
+                  final maxOrder = _niceAxisMax(rawMaxOrder, minStep: 1.0);
+                  final maxOmzet = _niceAxisMax(rawMaxOmzet, minStep: 200000.0);
+                  final leftLabels = _buildAxisLabels(maxOrder);
+                  final rightLabels = _buildAxisLabels(maxOmzet, isMillions: true);
 
-                    // 2. Scrollable Plot Canvas
-                    Expanded(
-                      child: SingleChildScrollView(
-                        controller: _orderScrollController,
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: chartPlotWidth,
-                          height: 250,
-                          child: GestureDetector(
-                            onTapDown: (details) {
-                              final widthPerItem = chartPlotWidth / _dailyOrderData.length;
-                              final index = (details.localPosition.dx / widthPerItem).floor();
-                              if (index >= 0 && index < _dailyOrderData.length) {
-                                setState(() {
-                                  _selectedOrderIndex = index;
-                                });
-                              }
-                            },
-                            child: CustomPaint(
-                              size: Size(chartPlotWidth, 250),
-                              painter: _OrderHarianScrollablePainter(
-                                data: _dailyOrderData,
-                                maxOrder: 3.0,
-                                maxOmzet: 1200000.0,
-                                selectedIndex: _selectedOrderIndex,
+                  return SizedBox(
+                    height: 250,
+                    child: Row(
+                      children: [
+                        // 1. Left Sticky Y-Axis (Jumlah Order)
+                        SizedBox(
+                          width: 28,
+                          child: CustomPaint(
+                            size: const Size(28, 250),
+                            painter: _LeftYAxisPainter(
+                              labels: leftLabels,
+                              title: 'Jumlah Order',
+                            ),
+                          ),
+                        ),
+
+                        // 2. Scrollable Plot Canvas
+                        Expanded(
+                          child: ClipRect(
+                            child: SingleChildScrollView(
+                              controller: _orderScrollController,
+                              scrollDirection: Axis.horizontal,
+                              child: SizedBox(
+                                width: chartPlotWidth,
+                                height: 250,
+                                child: GestureDetector(
+                                  onTapDown: (details) {
+                                    if (_dailyOrderData.isEmpty) return;
+                                    final widthPerItem = chartPlotWidth / _dailyOrderData.length;
+                                    final index = (details.localPosition.dx / widthPerItem).floor();
+                                    if (index >= 0 && index < _dailyOrderData.length) {
+                                      setState(() {
+                                        _selectedOrderIndex = index;
+                                      });
+                                    }
+                                  },
+                                  child: CustomPaint(
+                                    size: Size(chartPlotWidth, 250),
+                                    painter: _OrderHarianScrollablePainter(
+                                      data: _dailyOrderData,
+                                      maxOrder: maxOrder,
+                                      maxOmzet: maxOmzet,
+                                      selectedIndex: _selectedOrderIndex,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
 
-                    // 3. Right Sticky Y-Axis (Omzet: 1.2Jt, 1.0Jt, 0.8Jt, 0.6Jt, 0.4Jt, 0.2Jt, 0.0Jt)
-                    SizedBox(
-                      width: 32,
-                      child: CustomPaint(
-                        size: const Size(32, 250),
-                        painter: _RightYAxisPainter(
-                          labels: ['1.2Jt', '1.0Jt', '0.8Jt', '0.6Jt', '0.4Jt', '0.2Jt', '0.0Jt'],
-                          title: 'Omzet (Rp)',
+                        // 3. Right Sticky Y-Axis (Omzet)
+                        SizedBox(
+                          width: 38,
+                          child: CustomPaint(
+                            size: const Size(38, 250),
+                            painter: _RightYAxisPainter(
+                              labels: rightLabels,
+                              title: 'Omzet (Rp)',
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
 
               const SizedBox(height: 14),
@@ -1076,7 +1139,7 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'Geser horizontal untuk melihat seluruh tanggal 01 s/d 25. Sentuh tanggal untuk rincian.',
+                        'Geser horizontal untuk melihat seluruh tanggal. Sentuh tanggal untuk rincian.',
                         style: GoogleFonts.inter(fontSize: 10.5, color: AppColors.textMuted),
                       ),
                     ),
@@ -1210,54 +1273,78 @@ class _CeoGrafikScreenState extends State<CeoGrafikScreen>
               ],
 
               // Horizontally Scrollable Chart Area matching Web
-              SizedBox(
-                height: 250,
-                child: Row(
-                  children: [
-                    // Sticky Left Y-Axis (Jumlah: 3, 2.5, 2, 1.5, 1, 0.5, 0)
-                    SizedBox(
-                      width: 24,
-                      child: CustomPaint(
-                        size: const Size(24, 250),
-                        painter: _LeftYAxisPainter(
-                          labels: ['3', '2.5', '2', '1.5', '1', '0.5', '0'],
-                          title: 'Jumlah',
-                        ),
-                      ),
-                    ),
+              Builder(
+                builder: (context) {
+                  double rawMaxChat = 0;
+                  for (final row in _dailyChatData) {
+                    for (final key in [
+                      'chat_organik',
+                      'chat_iklan',
+                      'chat_lama',
+                      'closing_organik',
+                      'closing_iklan',
+                      'closing_lama',
+                    ]) {
+                      final v = _parseDouble(row[key]);
+                      if (v > rawMaxChat) rawMaxChat = v;
+                    }
+                  }
+                  final maxChatVal = _niceAxisMax(rawMaxChat, minStep: 1.0);
+                  final chatLabels = _buildAxisLabels(maxChatVal);
 
-                    // Scrollable Plot Area
-                    Expanded(
-                      child: SingleChildScrollView(
-                        controller: _chatScrollController,
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: chartPlotWidth,
-                          height: 250,
-                          child: GestureDetector(
-                            onTapDown: (details) {
-                              final widthPerItem = chartPlotWidth / _dailyChatData.length;
-                              final index = (details.localPosition.dx / widthPerItem).floor();
-                              if (index >= 0 && index < _dailyChatData.length) {
-                                setState(() {
-                                  _selectedChatIndex = index;
-                                });
-                              }
-                            },
-                            child: CustomPaint(
-                              size: Size(chartPlotWidth, 250),
-                              painter: _ChatHarianScrollablePainter(
-                                data: _dailyChatData,
-                                maxVal: 3.0,
-                                selectedIndex: _selectedChatIndex,
+                  return SizedBox(
+                    height: 250,
+                    child: Row(
+                      children: [
+                        // Sticky Left Y-Axis
+                        SizedBox(
+                          width: 28,
+                          child: CustomPaint(
+                            size: const Size(28, 250),
+                            painter: _LeftYAxisPainter(
+                              labels: chatLabels,
+                              title: 'Jumlah',
+                            ),
+                          ),
+                        ),
+
+                        // Scrollable Plot Area
+                        Expanded(
+                          child: ClipRect(
+                            child: SingleChildScrollView(
+                              controller: _chatScrollController,
+                              scrollDirection: Axis.horizontal,
+                              child: SizedBox(
+                                width: chartPlotWidth,
+                                height: 250,
+                                child: GestureDetector(
+                                  onTapDown: (details) {
+                                    if (_dailyChatData.isEmpty) return;
+                                    final widthPerItem = chartPlotWidth / _dailyChatData.length;
+                                    final index = (details.localPosition.dx / widthPerItem).floor();
+                                    if (index >= 0 && index < _dailyChatData.length) {
+                                      setState(() {
+                                        _selectedChatIndex = index;
+                                      });
+                                    }
+                                  },
+                                  child: CustomPaint(
+                                    size: Size(chartPlotWidth, 250),
+                                    painter: _ChatHarianScrollablePainter(
+                                      data: _dailyChatData,
+                                      maxVal: maxChatVal,
+                                      selectedIndex: _selectedChatIndex,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
 
               const SizedBox(height: 14),
@@ -1727,7 +1814,8 @@ class _LeftYAxisPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _LeftYAxisPainter oldDelegate) =>
+      oldDelegate.labels != labels || oldDelegate.title != title;
 }
 
 // =============================================================================
@@ -1757,7 +1845,8 @@ class _RightYAxisPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _RightYAxisPainter oldDelegate) =>
+      oldDelegate.labels != labels || oldDelegate.title != title;
 }
 
 // =============================================================================

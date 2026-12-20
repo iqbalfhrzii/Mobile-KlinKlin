@@ -11,6 +11,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/services/customer_service.dart';
 import '../../../core/data/customer_model.dart';
 import '../../../core/widgets/app_confirmation_dialog.dart';
+import '../../../core/widgets/cleaner_video_card.dart';
 import '../../../core/utils/timezone_helper.dart';
 import '../services/finance_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,7 +51,7 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   String? _selectedCabangName;
   String? _selectedStatusUtama;
-  String _periodFilter = 'bulan_ini'; // 'semua', 'hari_ini', 'kemarin', 'besok', 'bulan_ini', 'custom'
+  String _periodFilter = 'semua'; // 'semua', 'hari_ini', 'kemarin', 'besok', 'bulan_ini', 'custom'
   DateTimeRange? _customRange;
   DateTime? _filterStart;
   DateTime? _filterEnd;
@@ -119,14 +120,40 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
       _error = '';
     });
     try {
-      // 1. Fetch orders and cabangs concurrently in parallel (drastically cuts load time!)
+      // 1. Ambil seluruh pembayaran pending lintas cabang (/finance/pembayaran/pending, sama dengan Web Audit)
+      //    beserta daftar pesanan audit terbaru lintas cabang (/finance/audit-pesanan) dan daftar cabang.
       final results = await Future.wait([
-        _orderService.fetchOrders(),
+        _financeService.fetchPendingPembayaran().catchError((_) => <OrderModel>[]),
+        _financeService
+            .fetchAuditPesanan(perPage: 100)
+            .then((res) => (res['items'] as List<OrderModel>? ?? <OrderModel>[]))
+            .catchError((_) => _orderService.fetchOrders(perPage: 100)),
         _hrdService.fetchCabang().catchError((e) => <CabangModel>[]),
       ]);
 
-      final ordersData = results[0] as List<OrderModel>;
-      final cabangsData = results[1] as List<CabangModel>;
+      final pendingOrders = results[0] as List<OrderModel>;
+      final auditOrders = results[1] as List<OrderModel>;
+      final cabangsData = results[2] as List<CabangModel>;
+
+      // Gabungkan berdasarkan ID pesanan: data audit (memiliki foto, bonus, & pengajuan edit)
+      // dilengkapi dengan seluruh antrean pembayaran pending agar tidak ada yang terlewat.
+      final Map<String, OrderModel> mergedMap = {
+        for (final o in auditOrders) o.id: o,
+      };
+      for (final p in pendingOrders) {
+        final existing = mergedMap[p.id];
+        if (existing == null) {
+          mergedMap[p.id] = p;
+        } else {
+          existing.paymentStatus = 'pending';
+          existing.pembayaran ??= p.pembayaran;
+          if (existing.paymentProof == null || existing.paymentProof!.isEmpty) {
+            existing.paymentProof = p.paymentProof;
+          }
+        }
+      }
+
+      final ordersData = mergedMap.values.toList();
 
       // Sort by ID sequence descending
       ordersData.sort((a, b) {
@@ -475,7 +502,9 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
   }
 
   Widget _buildCleanerPhotos(OrderCleaner cleaner, [String? branchName]) {
-    if (cleaner.fotosStart.isEmpty && cleaner.fotosFinish.isEmpty) return const SizedBox();
+    if (!cleaner.hasAnyMedia) return const SizedBox();
+    final vStart = cleaner.videoStart;
+    final vFinish = cleaner.videoFinish;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -533,10 +562,200 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                   branchName,
                 ),
               ],
+              if (vStart != null) ...[
+                if (cleaner.fotosStart.isNotEmpty || cleaner.fotosFinish.isNotEmpty)
+                  const SizedBox(height: 12),
+                CleanerVideoCard(
+                  label: 'Video Sebelum',
+                  videoUrl: vStart.url,
+                  ukuranBytes: vStart.ukuranBytes,
+                ),
+              ],
+              if (vFinish != null) ...[
+                if (cleaner.fotosStart.isNotEmpty || cleaner.fotosFinish.isNotEmpty || vStart != null)
+                  const SizedBox(height: 12),
+                CleanerVideoCard(
+                  label: 'Video Sesudah',
+                  videoUrl: vFinish.url,
+                  ukuranBytes: vFinish.ukuranBytes,
+                ),
+              ],
             ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCleanerWorkMediaSection({
+    required OrderModel order,
+    required Color accentColor,
+    required String emptySubtitle,
+    bool isFormCard = false,
+  }) {
+    return _FinanceCleanerMediaLoader(
+      order: order,
+      orderService: _orderService,
+      builder: (ctx, cleaners, isLoadingDetail) {
+        final totalFotos = cleaners.fold<int>(0, (sum, c) => sum + c.fotosStart.length + c.fotosFinish.length);
+        final totalVideos = cleaners.fold<int>(
+          0,
+          (sum, c) => sum + (c.videoStart != null ? 1 : 0) + (c.videoFinish != null ? 1 : 0),
+        );
+        final hasAnyMedia = cleaners.any((c) => c.hasAnyMedia);
+
+        final badges = Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: isFormCard ? 8 : 10, vertical: isFormCard ? 3 : 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDCFCE7),
+                borderRadius: BorderRadius.circular(isFormCard ? 10 : 12),
+                border: Border.all(color: const Color(0xFF86EFAC)),
+              ),
+              child: Text(
+                'Total $totalFotos Foto',
+                style: GoogleFonts.inter(
+                  fontSize: isFormCard ? 10 : 11,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF15803D),
+                ),
+              ),
+            ),
+            if (totalVideos > 0)
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: isFormCard ? 8 : 10, vertical: isFormCard ? 3 : 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(isFormCard ? 10 : 12),
+                  border: Border.all(color: const Color(0xFF93C5FD)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.videocam_rounded, size: 12, color: Color(0xFF1D4ED8)),
+                    const SizedBox(width: 3),
+                    Text(
+                      '$totalVideos Video',
+                      style: GoogleFonts.inter(
+                        fontSize: isFormCard ? 10 : 11,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF1D4ED8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+
+        final Widget content;
+        if (!hasAnyMedia && isLoadingDetail) {
+          content = Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Memuat dokumentasi foto & video cleaner…',
+                  style: GoogleFonts.inter(fontSize: 11.5, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          );
+        } else if (!hasAnyMedia) {
+          content = Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(isFormCard ? 16 : 20),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(isFormCard ? 10 : 12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              children: [
+                Icon(Icons.photo_library_outlined, size: 36, color: Colors.grey.shade300),
+                const SizedBox(height: 8),
+                Text(
+                  'Belum ada foto pengerjaan',
+                  style: GoogleFonts.inter(
+                    fontSize: isFormCard ? 12 : 13,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  emptySubtitle,
+                  style: GoogleFonts.inter(fontSize: isFormCard ? 10 : 11, color: AppColors.textMuted),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          );
+        } else {
+          content = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: cleaners.map((c) => _buildCleanerPhotos(c, _getBranchNameForOrder(order))).toList(),
+          );
+        }
+
+        if (isFormCard) {
+          return _buildFormCard(
+            title: 'Foto Pengerjaan Cleaner',
+            icon: Icons.photo_library_rounded,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                badges,
+                const SizedBox(height: 10),
+                content,
+              ],
+            ),
+          );
+        }
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 8, offset: const Offset(0, 2)),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildSectionHeader(
+                'Foto Pengerjaan Cleaner',
+                icon: Icons.photo_camera_rounded,
+                accentColor: accentColor,
+              ),
+              const SizedBox(height: 4),
+              badges,
+              const SizedBox(height: 10),
+              content,
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1125,7 +1344,7 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
 
   Widget _buildProMaxSearchAndFilterBar({bool showStatusFilter = false}) {
     final int activeFilterCount = (_selectedCabangName != null ? 1 : 0) +
-        (_periodFilter != 'bulan_ini' ? 1 : 0) +
+        (_periodFilter != 'semua' ? 1 : 0) +
         (showStatusFilter && _selectedStatusUtama != null ? 1 : 0) +
         (_selectedStatusPembayaran != null ? 1 : 0);
 
@@ -1691,7 +1910,7 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                           onPressed: () {
                             setModalState(() {
                               _selectedCabangName = null;
-                              _periodFilter = 'bulan_ini';
+                              _periodFilter = 'semua';
                               _customRange = null;
                               _filterStart = null;
                               _filterEnd = null;
@@ -1700,7 +1919,7 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                             });
                             setState(() {
                               _selectedCabangName = null;
-                              _periodFilter = 'bulan_ini';
+                              _periodFilter = 'semua';
                               _customRange = null;
                               _filterStart = null;
                               _filterEnd = null;
@@ -2786,70 +3005,11 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 6. Foto Pengerjaan Cleaner Section
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                        boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 8, offset: const Offset(0, 2)),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              _buildSectionHeader('Foto Pengerjaan Cleaner', icon: Icons.photo_camera_rounded, accentColor: const Color(0xFF0D52BA)),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDCFCE7),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFF86EFAC)),
-                                ),
-                                child: Text(
-                                  'Total ${order.cleaners.fold(0, (sum, c) => sum + c.fotosStart.length + c.fotosFinish.length)} Foto',
-                                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF15803D)),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          if (order.cleaners.isEmpty || order.cleaners.every((c) => c.fotosStart.isEmpty && c.fotosFinish.isEmpty))
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
-                              ),
-                              child: Column(
-                                children: [
-                                  Icon(Icons.photo_library_outlined, size: 36, color: Colors.grey.shade300),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Belum ada foto pengerjaan',
-                                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Cleaner wajib mengunggah foto saat mulai dan selesai pengerjaan melalui aplikasi mobile.',
-                                    style: GoogleFonts.inter(fontSize: 11, color: AppColors.textMuted),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            )
-                          else
-                            ...order.cleaners.map((c) => _buildCleanerPhotos(c, _getBranchNameForOrder(order))),
-                        ],
-                      ),
+                    // 6. Foto & Video Pengerjaan Cleaner Section
+                    _buildCleanerWorkMediaSection(
+                      order: order,
+                      accentColor: const Color(0xFF0D52BA),
+                      emptySubtitle: 'Cleaner wajib mengunggah foto saat mulai dan selesai pengerjaan melalui aplikasi mobile.',
                     ),
                     const SizedBox(height: 24),
                   ],
@@ -3755,70 +3915,11 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 3. Foto Pengerjaan Cleaner Section
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                        boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 8, offset: const Offset(0, 2)),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              _buildSectionHeader('Foto Pengerjaan Cleaner', icon: Icons.photo_camera_rounded, accentColor: const Color(0xFFD97706)),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDCFCE7),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFF86EFAC)),
-                                ),
-                                child: Text(
-                                  'Total ${order.cleaners.fold(0, (sum, c) => sum + c.fotosStart.length + c.fotosFinish.length)} Foto',
-                                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF15803D)),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          if (order.cleaners.isEmpty || order.cleaners.every((c) => c.fotosStart.isEmpty && c.fotosFinish.isEmpty))
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
-                              ),
-                              child: Column(
-                                children: [
-                                  Icon(Icons.photo_library_outlined, size: 36, color: Colors.grey.shade300),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Belum ada foto pengerjaan',
-                                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Cleaner wajib mengunggah foto pengerjaan melalui aplikasi mobile.',
-                                    style: GoogleFonts.inter(fontSize: 11, color: AppColors.textMuted),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            )
-                          else
-                            ...order.cleaners.map((c) => _buildCleanerPhotos(c, _getBranchNameForOrder(order))),
-                        ],
-                      ),
+                    // 3. Foto & Video Pengerjaan Cleaner Section
+                    _buildCleanerWorkMediaSection(
+                      order: order,
+                      accentColor: const Color(0xFFD97706),
+                      emptySubtitle: 'Cleaner wajib mengunggah foto pengerjaan melalui aplikasi mobile.',
                     ),
                     const SizedBox(height: 24),
                   ],
@@ -4936,70 +5037,11 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 3. Foto Pengerjaan Cleaner Section
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                        boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 8, offset: const Offset(0, 2)),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              _buildSectionHeader('Foto Pengerjaan Cleaner', icon: Icons.photo_camera_rounded, accentColor: const Color(0xFFE11D48)),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDCFCE7),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFF86EFAC)),
-                                ),
-                                child: Text(
-                                  'Total ${order.cleaners.fold(0, (sum, c) => sum + c.fotosStart.length + c.fotosFinish.length)} Foto',
-                                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF15803D)),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          if (order.cleaners.isEmpty || order.cleaners.every((c) => c.fotosStart.isEmpty && c.fotosFinish.isEmpty))
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
-                              ),
-                              child: Column(
-                                children: [
-                                  Icon(Icons.photo_library_outlined, size: 36, color: Colors.grey.shade300),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Belum ada foto pengerjaan',
-                                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Tidak ada unggahan foto untuk pesanan yang dibatalkan ini.',
-                                    style: GoogleFonts.inter(fontSize: 11, color: AppColors.textMuted),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            )
-                          else
-                            ...order.cleaners.map((c) => _buildCleanerPhotos(c, _getBranchNameForOrder(order))),
-                        ],
-                      ),
+                    // 3. Foto & Video Pengerjaan Cleaner Section
+                    _buildCleanerWorkMediaSection(
+                      order: order,
+                      accentColor: const Color(0xFFE11D48),
+                      emptySubtitle: 'Tidak ada unggahan foto untuk pesanan yang dibatalkan ini.',
                     ),
                     const SizedBox(height: 24),
                   ],
@@ -6063,55 +6105,12 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                                 ),
                                 const SizedBox(height: 12),
 
-                                // Card 9: Foto Pengerjaan Cleaner
-                                _buildFormCard(
-                                  title: 'Foto Pengerjaan Cleaner',
-                                  icon: Icons.photo_library_rounded,
-                                  action: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFDCFCE7),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: const Color(0xFF86EFAC)),
-                                    ),
-                                    child: Text(
-                                      'Total ${order.cleaners.fold(0, (sum, c) => sum + c.fotosStart.length + c.fotosFinish.length)} Foto',
-                                      style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF15803D)),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      if (order.cleaners.isEmpty || order.cleaners.every((c) => c.fotosStart.isEmpty && c.fotosFinish.isEmpty))
-                                        Container(
-                                          width: double.infinity,
-                                          padding: const EdgeInsets.all(16),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFF8FAFC),
-                                            borderRadius: BorderRadius.circular(10),
-                                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                                          ),
-                                          child: Column(
-                                            children: [
-                                              const Icon(Icons.image_outlined, size: 36, color: AppColors.textMuted),
-                                              const SizedBox(height: 6),
-                                              Text(
-                                                'Belum ada foto pengerjaan',
-                                                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                'Cleaner wajib mengunggah foto mulai dan selesai pengerjaan melalui aplikasi mobile.',
-                                                style: GoogleFonts.inter(fontSize: 10, color: AppColors.textMuted),
-                                                textAlign: TextAlign.center,
-                                              ),
-                                            ],
-                                          ),
-                                        )
-                                      else
-                                        ...order.cleaners.map((c) => _buildCleanerPhotos(c, _getBranchNameForOrder(order))),
-                                    ],
-                                  ),
+                                // Card 9: Foto & Video Pengerjaan Cleaner
+                                _buildCleanerWorkMediaSection(
+                                  order: order,
+                                  accentColor: AppColors.primary,
+                                  emptySubtitle: 'Cleaner wajib mengunggah foto mulai dan selesai pengerjaan melalui aplikasi mobile.',
+                                  isFormCard: true,
                                 ),
                                 const SizedBox(height: 20),
                               ],
@@ -6606,3 +6605,50 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
     );
   }
 }
+
+/// Memuat detail lengkap `cleaners` (termasuk `fotos` dan `videos` sebelum/sesudah)
+/// dari `GET /api/pesanan/{id}` saat modal Detail Audit Finance dibuka.
+class _FinanceCleanerMediaLoader extends StatefulWidget {
+  final OrderModel order;
+  final OrderService orderService;
+  final Widget Function(BuildContext context, List<OrderCleaner> cleaners, bool isLoading) builder;
+
+  const _FinanceCleanerMediaLoader({
+    required this.order,
+    required this.orderService,
+    required this.builder,
+  });
+
+  @override
+  State<_FinanceCleanerMediaLoader> createState() => _FinanceCleanerMediaLoaderState();
+}
+
+class _FinanceCleanerMediaLoaderState extends State<_FinanceCleanerMediaLoader> {
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hydrateCleanerMedia();
+  }
+
+  Future<void> _hydrateCleanerMedia() async {
+    if (widget.order.id.trim().isEmpty) return;
+    setState(() => _isLoading = true);
+    try {
+      final fresh = await widget.orderService.fetchOrderDetail(widget.order.id);
+      if (fresh.cleaners.isNotEmpty) {
+        widget.order.cleaners = fresh.cleaners;
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.builder(context, widget.order.cleaners, _isLoading);
+  }
+}
+

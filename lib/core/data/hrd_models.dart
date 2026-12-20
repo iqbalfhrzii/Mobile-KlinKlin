@@ -592,3 +592,124 @@ class CatatanHrdModel {
     };
   }
 }
+
+/// Klaim cleaner (bukti review Google / karcis parkir) yang diperiksa HRD.
+/// Klaim yang di-ACC otomatis masuk ke slip gaji cleaner sebagai bonus.
+class KlaimCleanerModel {
+  final int id;
+  static const int defaultTarifReview = 5000;
+
+  final String jenis; // review | parkir
+  final String fotoUrl;
+  final int nominalDiajukan;
+  final int nominalDisetujui;
+  final String status; // menunggu | disetujui | ditolak
+  final String catatanCleaner;
+  final String catatanHrd;
+  final String namaCleaner;
+  final String namaCabang;
+  final String namaPelanggan;
+  final String namaPemroses;
+  final int pesananCleanerId;
+  final String nomorPesanan;
+  final DateTime? tanggalPengerjaan;
+  final DateTime? createdAt;
+  final DateTime? diprosesAt;
+
+  KlaimCleanerModel({
+    required this.id,
+    required this.jenis,
+    this.fotoUrl = '',
+    this.nominalDiajukan = 0,
+    this.nominalDisetujui = 0,
+    this.status = 'menunggu',
+    this.catatanCleaner = '',
+    this.catatanHrd = '',
+    this.namaCleaner = '-',
+    this.namaCabang = '-',
+    this.namaPelanggan = '-',
+    this.namaPemroses = '',
+    this.pesananCleanerId = 0,
+    this.nomorPesanan = '-',
+    this.tanggalPengerjaan,
+    this.createdAt,
+    this.diprosesAt,
+  });
+
+  String get labelJenis => jenis == 'review' ? 'Review Google' : 'Karcis Parkir';
+
+  bool get isMenunggu => status == 'menunggu';
+  bool get isDisetujui => status == 'disetujui';
+  bool get isDitolak => status == 'ditolak';
+
+  /// Nominal yang ditampilkan:
+  /// - Bila sudah disetujui HRD: pakai `nominalDisetujui`.
+  /// - Bila ada `nominalDiajukan` (karcis parkir): pakai `nominalDiajukan`.
+  /// - Bila jenis `review` (menunggu / ditolak): pakai tarif review HRD (default Rp 5.000).
+  int nominalUntukTampil({int tarifReview = defaultTarifReview}) {
+    if (isDisetujui && nominalDisetujui > 0) return nominalDisetujui;
+    if (nominalDiajukan > 0) return nominalDiajukan;
+    if (jenis == 'review') {
+      return tarifReview > 0 ? tarifReview : defaultTarifReview;
+    }
+    return nominalDisetujui > 0 ? nominalDisetujui : 0;
+  }
+
+  String get keteranganSumberNominal {
+    if (isDisetujui) return 'Disetujui • Masuk slip gaji';
+    if (isDitolak) return jenis == 'review' ? 'Tarif review' : 'Nominal diajukan';
+    return jenis == 'review' ? 'Tarif review' : 'Nominal diajukan';
+  }
+
+  int get nominalTampil => nominalUntukTampil();
+
+  factory KlaimCleanerModel.fromJson(Map<String, dynamic> json) {
+    final pesananCleaner = json['pesanan_cleaner'] is Map ? json['pesanan_cleaner'] : null;
+    final pesanan = pesananCleaner?['pesanan'] is Map ? pesananCleaner!['pesanan'] : null;
+    final pelanggan = pesanan?['pelanggan'] is Map ? pesanan!['pelanggan'] : null;
+    final cleaner = json['cleaner'] is Map ? json['cleaner'] : null;
+    final pemroses = json['pemroses'] is Map ? json['pemroses'] : null;
+    final cabang = pesanan?['cabang'] is Map
+        ? pesanan!['cabang']
+        : (json['cabang'] is Map
+            ? json['cabang']
+            : (cleaner?['cabang'] is Map ? cleaner!['cabang'] : null));
+
+    DateTime? tglKerja;
+    final details = pesanan?['details'];
+    if (details is List && details.isNotEmpty && details.first is Map) {
+      final rawTgl = (details.first as Map)['tanggal_pengerjaan'];
+      if (rawTgl != null) {
+        tglKerja = DateTime.tryParse(rawTgl.toString());
+      }
+    }
+
+    return KlaimCleanerModel(
+      id: _toInt(json['id']),
+      jenis: json['jenis']?.toString() ?? 'review',
+      fotoUrl: json['foto_url']?.toString() ?? '',
+      nominalDiajukan: _toInt(json['nominal_diajukan']),
+      nominalDisetujui: _toInt(json['nominal_disetujui']),
+      status: json['status']?.toString() ?? 'menunggu',
+      catatanCleaner: json['catatan_cleaner']?.toString() ?? '',
+      catatanHrd: json['catatan_hrd']?.toString() ?? '',
+      namaCleaner: cleaner?['nama']?.toString() ?? json['nama_cleaner']?.toString() ?? '-',
+      namaCabang: cabang?['nama_cabang']?.toString() ?? '-',
+      namaPelanggan: pelanggan?['nama_pelanggan']?.toString() ?? '-',
+      namaPemroses: pemroses?['nama']?.toString() ?? '',
+      pesananCleanerId: _toInt(json['pesanan_cleaner_id']),
+      nomorPesanan: pesanan?['kode_display']?.toString() ??
+          pesanan?['nomor_pesanan']?.toString() ??
+          pesanan?['id_visual']?.toString() ??
+          '-',
+      tanggalPengerjaan: tglKerja,
+      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
+      diprosesAt: json['diproses_at'] != null ? DateTime.tryParse(json['diproses_at'].toString()) : null,
+    );
+  }
+
+  static int _toInt(dynamic value) {
+    if (value == null) return 0;
+    return double.tryParse(value.toString())?.toInt() ?? 0;
+  }
+}

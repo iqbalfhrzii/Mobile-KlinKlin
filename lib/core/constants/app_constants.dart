@@ -1,8 +1,14 @@
+import '../api/api_client.dart';
+
 class AppConstants {
   AppConstants._();
 
-  // Base URL – ganti dengan URL API atau IP kamu saat tes device / production
-  static const String baseUrl = 'https://erp.klinklin.online/api';
+  // Base URL mengikuti ApiClient.baseUrl supaya seluruh aplikasi menunjuk server
+  // yang sama. Sebelumnya nilai ini ditulis terpisah dan sempat tidak sinkron:
+  // ApiClient menunjuk staging, sedangkan DioClient (dipakai layanan absensi)
+  // masih menunjuk produksi. Akibatnya token staging ditolak 401 di produksi
+  // dan pengguna terlempar ke layar login.
+  static const String baseUrl = ApiClient.baseUrl;
 
   // Timeout dalam milidetik
   static const int connectTimeout = 15000;

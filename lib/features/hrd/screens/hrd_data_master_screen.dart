@@ -12,6 +12,7 @@ import 'pelanggan/pelanggan_list_screen.dart';
 import 'gaji_pokok/gaji_pokok_list_screen.dart';
 import 'gaji_karyawan/gaji_karyawan_list_screen.dart';
 import 'insentif/insentif_cleaner_list_screen.dart';
+import 'klaim/hrd_klaim_cleaner_screen.dart';
 import 'tukar_libur/hrd_tukar_libur_screen.dart';
 import 'jadwal_libur/hrd_jadwal_libur_screen.dart';
 import 'cuti/hrd_cuti_screen.dart';
@@ -86,7 +87,7 @@ class HrdDataMasterScreen extends StatelessWidget {
                       const Icon(Icons.widgets_rounded, size: 14, color: Colors.white),
                       const SizedBox(width: 4),
                       Text(
-                        '17 Modul',
+                        '18 Modul',
                         style: GoogleFonts.inter(
                           fontSize: 11.5,
                           fontWeight: FontWeight.bold,
@@ -186,6 +187,13 @@ class HrdDataMasterScreen extends StatelessWidget {
                       color: const Color(0xFF7C3AED),
                       bgColor: const Color(0xFFF3E8FF),
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InsentifCleanerListScreen())),
+                    ),
+                    _HrdMenuItem(
+                      title: 'Review & Parkir',
+                      icon: Icons.verified_rounded,
+                      color: const Color(0xFF059669),
+                      bgColor: const Color(0xFFECFDF5),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HrdKlaimCleanerScreen())),
                     ),
                   ],
                 ),
