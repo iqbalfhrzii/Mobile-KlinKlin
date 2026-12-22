@@ -39,6 +39,7 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
   /// agar keduanya bisa dipantau sendiri-sendiri di halaman detail.
   final Map<String, int> _videoProgress = {};
   final Map<String, bool> _videoUploading = {};
+
   /// Sedang menghapus video per tipe — dibedakan dari unggah agar teks statusnya akurat.
   final Map<String, bool> _videoMenghapus = {};
 
@@ -89,10 +90,11 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
   void _startDurationTimer() {
     _durationTimer?.cancel();
 
-    DateTime? startTime = _parseServerTime(_job['started_at']) ?? 
-                          _parseServerTime(_job['waktu_mulai']) ?? 
-                          _parseServerTime(_job['updated_at']);
-    
+    DateTime? startTime =
+        _parseServerTime(_job['started_at']) ??
+        _parseServerTime(_job['waktu_mulai']) ??
+        _parseServerTime(_job['updated_at']);
+
     _workStartTime = startTime;
 
     if (_workStartTime == null) {
@@ -360,7 +362,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                     shape: BoxShape.circle,
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.1),
+                                        color: Colors.black.withValues(
+                                          alpha: 0.1,
+                                        ),
                                         blurRadius: 4,
                                       ),
                                     ],
@@ -380,7 +384,7 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                         GestureDetector(
                           onTap: () {
                             showModalBottomSheet(
-      useSafeArea: true,
+                              useSafeArea: true,
                               context: context,
                               backgroundColor: Colors.transparent,
                               builder: (_) => Container(
@@ -505,16 +509,23 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                   // Helper Badge & Photo Count Indicator
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: selectedPhotos.length >= 2
                           ? const Color(0xFFECFDF5)
-                          : (selectedPhotos.length == 1 ? const Color(0xFFEFF6FF) : const Color(0xFFFFFBEB)),
+                          : (selectedPhotos.length == 1
+                                ? const Color(0xFFEFF6FF)
+                                : const Color(0xFFFFFBEB)),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: selectedPhotos.length >= 2
                             ? const Color(0xFFA7F3D0)
-                            : (selectedPhotos.length == 1 ? const Color(0xFFBFDBFE) : const Color(0xFFFDE68A)),
+                            : (selectedPhotos.length == 1
+                                  ? const Color(0xFFBFDBFE)
+                                  : const Color(0xFFFDE68A)),
                       ),
                     ),
                     child: Row(
@@ -522,11 +533,15 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                         Icon(
                           selectedPhotos.length >= 2
                               ? Icons.check_circle_rounded
-                              : (selectedPhotos.length == 1 ? Icons.info_rounded : Icons.warning_amber_rounded),
+                              : (selectedPhotos.length == 1
+                                    ? Icons.info_rounded
+                                    : Icons.warning_amber_rounded),
                           size: 18,
                           color: selectedPhotos.length >= 2
                               ? const Color(0xFF059669)
-                              : (selectedPhotos.length == 1 ? const Color(0xFF2563EB) : const Color(0xFFD97706)),
+                              : (selectedPhotos.length == 1
+                                    ? const Color(0xFF2563EB)
+                                    : const Color(0xFFD97706)),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -534,14 +549,16 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                             selectedPhotos.length >= 2
                                 ? '${selectedPhotos.length} foto siap diunggah! Tekan tombol di bawah untuk lanjut.'
                                 : (selectedPhotos.length == 1
-                                    ? '1 foto terpilih. Tambahkan 1 foto lagi untuk mengaktifkan tombol (1/2).'
-                                    : 'Wajib upload minimal 2 foto bukti (Saat ini: 0/2 foto).'),
+                                      ? '1 foto terpilih. Tambahkan 1 foto lagi untuk mengaktifkan tombol (1/2).'
+                                      : 'Wajib upload minimal 2 foto bukti (Saat ini: 0/2 foto).'),
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: selectedPhotos.length >= 2
                                   ? const Color(0xFF065F46)
-                                  : (selectedPhotos.length == 1 ? const Color(0xFF1E40AF) : const Color(0xFF92400E)),
+                                  : (selectedPhotos.length == 1
+                                        ? const Color(0xFF1E40AF)
+                                        : const Color(0xFF92400E)),
                             ),
                           ),
                         ),
@@ -573,7 +590,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                       child: Text(
                         selectedPhotos.length < 2
                             ? 'Wajib Minimal 2 Foto (${selectedPhotos.length}/2)'
-                            : (action == 'start' ? 'Upload & Mulai Pekerjaan' : 'Upload & Selesaikan Pekerjaan'),
+                            : (action == 'start'
+                                  ? 'Upload & Mulai Pekerjaan'
+                                  : 'Upload & Selesaikan Pekerjaan'),
                         style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
@@ -611,10 +630,13 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
 
   String _toTitleCase(String text) {
     if (text.isEmpty) return text;
-    return text.split(' ').map((word) {
-      if (word.isEmpty) return word;
-      return word[0].toUpperCase() + word.substring(1).toLowerCase();
-    }).join(' ');
+    return text
+        .split(' ')
+        .map((word) {
+          if (word.isEmpty) return word;
+          return word[0].toUpperCase() + word.substring(1).toLowerCase();
+        })
+        .join(' ');
   }
 
   Future<void> _launchWA(String noWa) async {
@@ -669,7 +691,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
 
   Future<void> _openMap(String address) async {
     final query = Uri.encodeComponent(address);
-    final url = Uri.parse('https://www.google.com/maps/search/?api=1&query=$query');
+    final url = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$query',
+    );
     if (await canLaunchUrl(url)) {
       await launchUrl(url, mode: LaunchMode.externalApplication);
     } else {
@@ -682,12 +706,14 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
   }
 
   String _getFinishedDurationString() {
-    DateTime? start = _parseServerTime(_job['started_at']) ?? 
-                      _parseServerTime(_job['waktu_mulai']);
-    
-    DateTime? end = _parseServerTime(_job['finished_at']) ?? 
-                    _parseServerTime(_job['waktu_selesai']) ?? 
-                    _parseServerTime(_job['updated_at']);
+    DateTime? start =
+        _parseServerTime(_job['started_at']) ??
+        _parseServerTime(_job['waktu_mulai']);
+
+    DateTime? end =
+        _parseServerTime(_job['finished_at']) ??
+        _parseServerTime(_job['waktu_selesai']) ??
+        _parseServerTime(_job['updated_at']);
 
     if (start == null || end == null) return 'Selesai';
     final diff = end.difference(start);
@@ -767,7 +793,8 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
         fg = const Color(0xFFD97706);
         border = const Color(0xFFFDE68A);
         title = 'Tugas Siap Dikerjakan';
-        subtitle = 'Unggah 2 foto bukti sebelum kerja saat Anda tiba di lokasi.';
+        subtitle =
+            'Unggah 2 foto bukti sebelum kerja saat Anda tiba di lokasi.';
         icon = Icons.play_circle_filled_rounded;
         break;
       case 'in_progress':
@@ -775,7 +802,8 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
         fg = const Color(0xFF2563EB);
         border = const Color(0xFFBFDBFE);
         title = 'Pekerjaan Sedang Berlangsung';
-        subtitle = 'Pekerjaan aktif. Selesaikan dan unggah 2 foto hasil setelah tuntas.';
+        subtitle =
+            'Pekerjaan aktif. Selesaikan dan unggah 2 foto hasil setelah tuntas.';
         icon = Icons.timer_rounded;
         break;
       case 'finished':
@@ -902,7 +930,11 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(9),
                     ),
-                    child: const Icon(Icons.timer_rounded, color: Color(0xFF2563EB), size: 16),
+                    child: const Icon(
+                      Icons.timer_rounded,
+                      color: Color(0xFF2563EB),
+                      size: 16,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -916,7 +948,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(20),
@@ -967,21 +1002,37 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.calendar_month_rounded, size: 14, color: Color(0xFF64748B)),
+                  const Icon(
+                    Icons.calendar_month_rounded,
+                    size: 14,
+                    color: Color(0xFF64748B),
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     globalTgl,
-                    style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B), fontWeight: FontWeight.w500),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: const Color(0xFF64748B),
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
               Row(
                 children: [
-                  const Icon(Icons.schedule_rounded, size: 14, color: Color(0xFF2563EB)),
+                  const Icon(
+                    Icons.schedule_rounded,
+                    size: 14,
+                    color: Color(0xFF2563EB),
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     _formatTimeClean(globalWaktu),
-                    style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF2563EB), fontWeight: FontWeight.bold),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: const Color(0xFF2563EB),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
@@ -1022,7 +1073,11 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                       color: const Color(0xFFECFDF5),
                       borderRadius: BorderRadius.circular(9),
                     ),
-                    child: const Icon(Icons.check_circle_rounded, color: Color(0xFF059669), size: 16),
+                    child: const Icon(
+                      Icons.check_circle_rounded,
+                      color: Color(0xFF059669),
+                      size: 16,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -1036,7 +1091,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFECFDF5),
                   borderRadius: BorderRadius.circular(20),
@@ -1103,11 +1161,19 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
             children: [
               Text(
                 'Jadwal: $globalTgl',
-                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B), fontWeight: FontWeight.w500),
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: const Color(0xFF64748B),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
               Text(
                 _formatTimeClean(globalWaktu),
-                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF0F172A), fontWeight: FontWeight.bold),
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: const Color(0xFF0F172A),
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -1146,7 +1212,11 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(9),
                     ),
-                    child: const Icon(Icons.calendar_month_rounded, color: Color(0xFF2563EB), size: 16),
+                    child: const Icon(
+                      Icons.calendar_month_rounded,
+                      color: Color(0xFF2563EB),
+                      size: 16,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -1160,7 +1230,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(20),
@@ -1239,18 +1312,25 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
         ? _job['total_bonus']
         : (num.tryParse(_job['total_bonus']?.toString() ?? '0') ?? 0);
 
-    final statusPesanan = (pesanan['status_pesanan'] ?? '').toString().toLowerCase();
-    final statusUtama = (pesanan['status_order_utama'] ?? '').toString().toLowerCase();
-    final isOrderCancelled = status == 'cancelled' ||
+    final statusPesanan = (pesanan['status_pesanan'] ?? '')
+        .toString()
+        .toLowerCase();
+    final statusUtama = (pesanan['status_order_utama'] ?? '')
+        .toString()
+        .toLowerCase();
+    final isOrderCancelled =
+        status == 'cancelled' ||
         statusPesanan == 'cancelled' ||
         statusPesanan == 'waiting_cancel_approval' ||
         statusUtama == 'cancelled' ||
         pesanan['pembatalan'] != null ||
         pesanan['pembatalan_id'] != null;
 
-    final isStartable = !isOrderCancelled && (status == 'assigned' || status == 'notified');
+    final isStartable =
+        !isOrderCancelled && (status == 'assigned' || status == 'notified');
     final isFinishable = !isOrderCancelled && (status == 'in_progress');
-    final bool canShowWa = _job['show_wa'] == true ||
+    final bool canShowWa =
+        _job['show_wa'] == true ||
         _job['show_wa'] == 1 ||
         _job['show_wa'] == '1' ||
         pesanan['show_wa'] == true ||
@@ -1381,7 +1461,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFFEF2F2),
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                                  border: Border.all(
+                                    color: const Color(0xFFFCA5A5),
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
@@ -1391,12 +1473,17 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                         color: Color(0xFFDC2626),
                                         shape: BoxShape.circle,
                                       ),
-                                      child: const Icon(Icons.close_rounded, color: Colors.white, size: 16),
+                                      child: const Icon(
+                                        Icons.close_rounded,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             'Pesanan Dibatalkan',
@@ -1423,17 +1510,24 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                             ],
 
                             // Customer Info Section
-                            _buildSectionTitle('Informasi Pelanggan', Icons.person_rounded),
+                            _buildSectionTitle(
+                              'Informasi Pelanggan',
+                              Icons.person_rounded,
+                            ),
                             const SizedBox(height: 10),
                             Container(
                               width: double.infinity,
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                                    color: const Color(
+                                      0xFF0F172A,
+                                    ).withValues(alpha: 0.04),
                                     blurRadius: 16,
                                     offset: const Offset(0, 4),
                                   ),
@@ -1447,54 +1541,91 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                     child: Row(
                                       children: [
                                         InitialsAvatar(
-                                          name: pelanggan['nama_pelanggan'] ?? 'Pelanggan',
+                                          name:
+                                              pelanggan['nama_pelanggan'] ??
+                                              'Pelanggan',
                                           size: 48,
-                                          backgroundColor: const Color(0xFFEFF6FF),
+                                          backgroundColor: const Color(
+                                            0xFFEFF6FF,
+                                          ),
                                           textColor: const Color(0xFF2563EB),
                                           borderColor: const Color(0xFFBFDBFE),
                                         ),
                                         const SizedBox(width: 14),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                _toTitleCase(pelanggan['nama_pelanggan']?.toString() ?? '-'),
+                                                _toTitleCase(
+                                                  pelanggan['nama_pelanggan']
+                                                          ?.toString() ??
+                                                      '-',
+                                                ),
                                                 style: GoogleFonts.inter(
                                                   fontSize: 16,
                                                   fontWeight: FontWeight.bold,
-                                                  color: const Color(0xFF0F172A),
+                                                  color: const Color(
+                                                    0xFF0F172A,
+                                                  ),
                                                 ),
                                               ),
                                               const SizedBox(height: 3),
-                                              if (canShowWa && (pelanggan['no_wa'] != null || pelanggan['no_telp'] != null || pelanggan['no_hp'] != null)) ...[
+                                              if (canShowWa &&
+                                                  (pelanggan['no_wa'] != null ||
+                                                      pelanggan['no_telp'] !=
+                                                          null ||
+                                                      pelanggan['no_hp'] !=
+                                                          null)) ...[
                                                 Row(
                                                   children: [
-                                                    const WhatsAppIcon(size: 13, color: Color(0xFF25D366)),
+                                                    const WhatsAppIcon(
+                                                      size: 13,
+                                                      color: Color(0xFF25D366),
+                                                    ),
                                                     const SizedBox(width: 5),
                                                     Text(
-                                                      (pelanggan['no_wa'] ?? pelanggan['no_telp'] ?? pelanggan['no_hp']).toString(),
+                                                      (pelanggan['no_wa'] ??
+                                                              pelanggan['no_telp'] ??
+                                                              pelanggan['no_hp'])
+                                                          .toString(),
                                                       style: GoogleFonts.inter(
                                                         fontSize: 12.5,
-                                                        color: const Color(0xFF64748B),
-                                                        fontWeight: FontWeight.w600,
+                                                        color: const Color(
+                                                          0xFF64748B,
+                                                        ),
+                                                        fontWeight:
+                                                            FontWeight.w600,
                                                       ),
                                                     ),
                                                   ],
                                                 ),
                                               ] else ...[
                                                 Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 3,
+                                                      ),
                                                   decoration: BoxDecoration(
-                                                    color: const Color(0xFFF1F5F9),
-                                                    borderRadius: BorderRadius.circular(6),
+                                                    color: const Color(
+                                                      0xFFF1F5F9,
+                                                    ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          6,
+                                                        ),
                                                   ),
                                                   child: Text(
                                                     '🔒 Kontak via CS',
                                                     style: GoogleFonts.inter(
                                                       fontSize: 11,
-                                                      color: const Color(0xFF64748B),
-                                                      fontWeight: FontWeight.w600,
+                                                      color: const Color(
+                                                        0xFF64748B,
+                                                      ),
+                                                      fontWeight:
+                                                          FontWeight.w600,
                                                     ),
                                                   ),
                                                 ),
@@ -1502,17 +1633,32 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                             ],
                                           ),
                                         ),
-                                        if (canShowWa && (pelanggan['no_wa'] != null || pelanggan['no_telp'] != null || pelanggan['no_hp'] != null))
+                                        if (canShowWa &&
+                                            (pelanggan['no_wa'] != null ||
+                                                pelanggan['no_telp'] != null ||
+                                                pelanggan['no_hp'] != null))
                                           GestureDetector(
-                                            onTap: () => _launchWA((pelanggan['no_wa'] ?? pelanggan['no_telp'] ?? pelanggan['no_hp']).toString()),
+                                            onTap: () => _launchWA(
+                                              (pelanggan['no_wa'] ??
+                                                      pelanggan['no_telp'] ??
+                                                      pelanggan['no_hp'])
+                                                  .toString(),
+                                            ),
                                             child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 8,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: const Color(0xFF25D366),
-                                                borderRadius: BorderRadius.circular(20),
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
                                                 boxShadow: [
                                                   BoxShadow(
-                                                    color: const Color(0xFF25D366).withValues(alpha: 0.3),
+                                                    color: const Color(
+                                                      0xFF25D366,
+                                                    ).withValues(alpha: 0.3),
                                                     blurRadius: 8,
                                                     offset: const Offset(0, 2),
                                                   ),
@@ -1521,13 +1667,17 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  const WhatsAppIcon(size: 15, color: Colors.white),
+                                                  const WhatsAppIcon(
+                                                    size: 15,
+                                                    color: Colors.white,
+                                                  ),
                                                   const SizedBox(width: 6),
                                                   Text(
                                                     'Chat WA',
                                                     style: GoogleFonts.inter(
                                                       fontSize: 12,
-                                                      fontWeight: FontWeight.bold,
+                                                      fontWeight:
+                                                          FontWeight.bold,
                                                       color: Colors.white,
                                                     ),
                                                   ),
@@ -1538,20 +1688,27 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                       ],
                                     ),
                                   ),
-                                  const Divider(color: Color(0xFFF1F5F9), height: 1, thickness: 1),
+                                  const Divider(
+                                    color: Color(0xFFF1F5F9),
+                                    height: 1,
+                                    thickness: 1,
+                                  ),
                                   Padding(
                                     padding: const EdgeInsets.all(16),
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Row(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Container(
                                               padding: const EdgeInsets.all(8),
                                               decoration: BoxDecoration(
                                                 color: const Color(0xFFFEF2F2),
-                                                borderRadius: BorderRadius.circular(10),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
                                               ),
                                               child: const Icon(
                                                 Icons.location_on_rounded,
@@ -1562,24 +1719,33 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                             const SizedBox(width: 12),
                                             Expanded(
                                               child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
                                                 children: [
                                                   Text(
                                                     'Alamat Pengerjaan',
                                                     style: GoogleFonts.inter(
                                                       fontSize: 11.5,
-                                                      fontWeight: FontWeight.w600,
-                                                      color: const Color(0xFF64748B),
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: const Color(
+                                                        0xFF64748B,
+                                                      ),
                                                     ),
                                                   ),
                                                   const SizedBox(height: 4),
                                                   Text(
-                                                    pelanggan['alamat_pelanggan'] ?? pelanggan['alamat'] ?? 'Alamat tidak tersedia',
+                                                    pelanggan['alamat_pelanggan'] ??
+                                                        pelanggan['alamat'] ??
+                                                        'Alamat tidak tersedia',
                                                     style: GoogleFonts.inter(
                                                       fontSize: 14,
-                                                      color: const Color(0xFF1E293B),
+                                                      color: const Color(
+                                                        0xFF1E293B,
+                                                      ),
                                                       height: 1.5,
-                                                      fontWeight: FontWeight.w600,
+                                                      fontWeight:
+                                                          FontWeight.w600,
                                                     ),
                                                   ),
                                                 ],
@@ -1587,26 +1753,44 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                             ),
                                           ],
                                         ),
-                                        if (pelanggan['patokan_alamat'] != null && pelanggan['patokan_alamat'].toString().trim().isNotEmpty) ...[
+                                        if (pelanggan['patokan_alamat'] !=
+                                                null &&
+                                            pelanggan['patokan_alamat']
+                                                .toString()
+                                                .trim()
+                                                .isNotEmpty) ...[
                                           const SizedBox(height: 10),
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
                                             decoration: BoxDecoration(
                                               color: const Color(0xFFEFF6FF),
-                                              borderRadius: BorderRadius.circular(10),
-                                              border: Border.all(color: const Color(0xFFDBEAFE)),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: const Color(0xFFDBEAFE),
+                                              ),
                                             ),
                                             child: Row(
                                               children: [
-                                                const Icon(Icons.flag_rounded, size: 14, color: Color(0xFF2563EB)),
+                                                const Icon(
+                                                  Icons.flag_rounded,
+                                                  size: 14,
+                                                  color: Color(0xFF2563EB),
+                                                ),
                                                 const SizedBox(width: 6),
                                                 Expanded(
                                                   child: Text(
                                                     'Patokan: ${pelanggan['patokan_alamat']}',
                                                     style: GoogleFonts.inter(
                                                       fontSize: 12,
-                                                      color: const Color(0xFF1D4ED8),
-                                                      fontWeight: FontWeight.w600,
+                                                      color: const Color(
+                                                        0xFF1D4ED8,
+                                                      ),
+                                                      fontWeight:
+                                                          FontWeight.w600,
                                                     ),
                                                   ),
                                                 ),
@@ -1619,21 +1803,46 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                           width: double.infinity,
                                           child: ElevatedButton.icon(
                                             onPressed: () {
-                                              final address = pelanggan['alamat_pelanggan'] ?? pelanggan['alamat'] ?? '';
-                                              if (address.toString().trim().isNotEmpty) {
+                                              final address =
+                                                  pelanggan['alamat_pelanggan'] ??
+                                                  pelanggan['alamat'] ??
+                                                  '';
+                                              if (address
+                                                  .toString()
+                                                  .trim()
+                                                  .isNotEmpty) {
                                                 _openMap(address.toString());
                                               }
                                             },
-                                            icon: const Icon(Icons.navigation_rounded, size: 16),
-                                            label: Text('Buka Navigasi di Maps ↗', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13)),
+                                            icon: const Icon(
+                                              Icons.navigation_rounded,
+                                              size: 16,
+                                            ),
+                                            label: Text(
+                                              'Buka Navigasi di Maps ↗',
+                                              style: GoogleFonts.inter(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                              ),
+                                            ),
                                             style: ElevatedButton.styleFrom(
-                                              backgroundColor: const Color(0xFFEFF6FF),
-                                              foregroundColor: const Color(0xFF2563EB),
+                                              backgroundColor: const Color(
+                                                0xFFEFF6FF,
+                                              ),
+                                              foregroundColor: const Color(
+                                                0xFF2563EB,
+                                              ),
                                               elevation: 0,
-                                              padding: const EdgeInsets.symmetric(vertical: 12),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 12,
+                                                  ),
                                               shape: RoundedRectangleBorder(
-                                                borderRadius: BorderRadius.circular(12),
-                                                side: const BorderSide(color: Color(0xFFBFDBFE)),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                                side: const BorderSide(
+                                                  color: Color(0xFFBFDBFE),
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -1641,64 +1850,157 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                       ],
                                     ),
                                   ),
-                                  if ((pelanggan['catatan'] != null && pelanggan['catatan'].toString().trim().isNotEmpty && pelanggan['catatan'].toString().trim() != 'null') ||
-                                      (pesanan['keterangan_order'] != null && pesanan['keterangan_order'].toString().trim().isNotEmpty)) ...[
-                                    const Divider(color: Color(0xFFF1F5F9), height: 1, thickness: 1),
+                                  if ((pelanggan['catatan'] != null &&
+                                          pelanggan['catatan']
+                                              .toString()
+                                              .trim()
+                                              .isNotEmpty &&
+                                          pelanggan['catatan']
+                                                  .toString()
+                                                  .trim() !=
+                                              'null') ||
+                                      (pesanan['keterangan_order'] != null &&
+                                          pesanan['keterangan_order']
+                                              .toString()
+                                              .trim()
+                                              .isNotEmpty)) ...[
+                                    const Divider(
+                                      color: Color(0xFFF1F5F9),
+                                      height: 1,
+                                      thickness: 1,
+                                    ),
                                     Container(
                                       width: double.infinity,
                                       padding: const EdgeInsets.all(16),
                                       decoration: const BoxDecoration(
                                         color: Color(0xFFF8FAFC),
-                                        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+                                        borderRadius: BorderRadius.vertical(
+                                          bottom: Radius.circular(20),
+                                        ),
                                       ),
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          if (pelanggan['catatan'] != null && pelanggan['catatan'].toString().trim().isNotEmpty && pelanggan['catatan'].toString().trim() != 'null') ...[
+                                          if (pelanggan['catatan'] != null &&
+                                              pelanggan['catatan']
+                                                  .toString()
+                                                  .trim()
+                                                  .isNotEmpty &&
+                                              pelanggan['catatan']
+                                                      .toString()
+                                                      .trim() !=
+                                                  'null') ...[
                                             Row(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
-                                                const Icon(Icons.note_alt_rounded, color: Color(0xFFF59E0B), size: 16),
+                                                const Icon(
+                                                  Icons.note_alt_rounded,
+                                                  color: Color(0xFFF59E0B),
+                                                  size: 16,
+                                                ),
                                                 const SizedBox(width: 8),
                                                 Expanded(
                                                   child: Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
                                                     children: [
                                                       Text(
                                                         'Catatan Pelanggan',
-                                                        style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.bold, color: const Color(0xFFD97706)),
+                                                        style:
+                                                            GoogleFonts.inter(
+                                                              fontSize: 11.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              color:
+                                                                  const Color(
+                                                                    0xFFD97706,
+                                                                  ),
+                                                            ),
                                                       ),
                                                       const SizedBox(height: 2),
                                                       Text(
-                                                        pelanggan['catatan'].toString(),
-                                                        style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF475569), fontWeight: FontWeight.w500),
+                                                        pelanggan['catatan']
+                                                            .toString(),
+                                                        style:
+                                                            GoogleFonts.inter(
+                                                              fontSize: 13,
+                                                              color:
+                                                                  const Color(
+                                                                    0xFF475569,
+                                                                  ),
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500,
+                                                            ),
                                                       ),
                                                     ],
                                                   ),
                                                 ),
                                               ],
                                             ),
-                                            if (pesanan['keterangan_order'] != null && pesanan['keterangan_order'].toString().trim().isNotEmpty)
+                                            if (pesanan['keterangan_order'] !=
+                                                    null &&
+                                                pesanan['keterangan_order']
+                                                    .toString()
+                                                    .trim()
+                                                    .isNotEmpty)
                                               const SizedBox(height: 12),
                                           ],
-                                          if (pesanan['keterangan_order'] != null && pesanan['keterangan_order'].toString().trim().isNotEmpty) ...[
+                                          if (pesanan['keterangan_order'] !=
+                                                  null &&
+                                              pesanan['keterangan_order']
+                                                  .toString()
+                                                  .trim()
+                                                  .isNotEmpty) ...[
                                             Row(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
-                                                const Icon(Icons.notes_rounded, color: Color(0xFF64748B), size: 16),
+                                                const Icon(
+                                                  Icons.notes_rounded,
+                                                  color: Color(0xFF64748B),
+                                                  size: 16,
+                                                ),
                                                 const SizedBox(width: 8),
                                                 Expanded(
                                                   child: Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
                                                     children: [
                                                       Text(
                                                         'Catatan Pesanan',
-                                                        style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.bold, color: const Color(0xFF64748B)),
+                                                        style:
+                                                            GoogleFonts.inter(
+                                                              fontSize: 11.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              color:
+                                                                  const Color(
+                                                                    0xFF64748B,
+                                                                  ),
+                                                            ),
                                                       ),
                                                       const SizedBox(height: 2),
                                                       Text(
-                                                        pesanan['keterangan_order'].toString(),
-                                                        style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF475569), fontStyle: FontStyle.italic),
+                                                        pesanan['keterangan_order']
+                                                            .toString(),
+                                                        style:
+                                                            GoogleFonts.inter(
+                                                              fontSize: 13,
+                                                              color:
+                                                                  const Color(
+                                                                    0xFF475569,
+                                                                  ),
+                                                              fontStyle:
+                                                                  FontStyle
+                                                                      .italic,
+                                                            ),
                                                       ),
                                                     ],
                                                   ),
@@ -1718,8 +2020,11 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                             // Tim Cleaner Section
                             Builder(
                               builder: (context) {
-                                final cleanersData = pesanan['cleaners'] as List<dynamic>?;
-                                if (cleanersData == null || cleanersData.isEmpty) return const SizedBox();
+                                final cleanersData =
+                                    pesanan['cleaners'] as List<dynamic>?;
+                                if (cleanersData == null ||
+                                    cleanersData.isEmpty)
+                                  return const SizedBox();
 
                                 return Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1727,7 +2032,8 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                     _buildSectionTitle(
                                       'Tim Cleaner',
                                       Icons.group_rounded,
-                                      badgeText: '${cleanersData.length} Cleaner',
+                                      badgeText:
+                                          '${cleanersData.length} Cleaner',
                                     ),
                                     const SizedBox(height: 10),
                                     Container(
@@ -1736,39 +2042,68 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                                        border: Border.all(
+                                          color: const Color(0xFFE2E8F0),
+                                        ),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                                            color: const Color(
+                                              0xFF0F172A,
+                                            ).withValues(alpha: 0.04),
                                             blurRadius: 16,
                                             offset: const Offset(0, 4),
                                           ),
                                         ],
                                       ),
                                       child: Column(
-                                        children: cleanersData.asMap().entries.map((entry) {
+                                        children: cleanersData.asMap().entries.map((
+                                          entry,
+                                        ) {
                                           final index = entry.key;
                                           final c = entry.value;
-                                          final cleanerInfo = c['cleaner'] ?? {};
-                                          final statusPengerjaan = c['status_pengerjaan'] ?? 'assigned';
+                                          final cleanerInfo =
+                                              c['cleaner'] ?? {};
+                                          final statusPengerjaan =
+                                              c['status_pengerjaan'] ??
+                                              'assigned';
 
-                                          Color statusColor = const Color(0xFFD97706);
-                                          Color statusBg = const Color(0xFFFFFBEB);
+                                          Color statusColor = const Color(
+                                            0xFFD97706,
+                                          );
+                                          Color statusBg = const Color(
+                                            0xFFFFFBEB,
+                                          );
                                           String statusText = 'MENUNGGU';
 
                                           if (statusPengerjaan == 'finished') {
-                                            statusColor = const Color(0xFF059669);
+                                            statusColor = const Color(
+                                              0xFF059669,
+                                            );
                                             statusBg = const Color(0xFFECFDF5);
                                             statusText = 'SELESAI';
-                                          } else if (statusPengerjaan == 'started' || statusPengerjaan == 'in_progress') {
-                                            statusColor = const Color(0xFF2563EB);
+                                          } else if (statusPengerjaan ==
+                                                  'started' ||
+                                              statusPengerjaan ==
+                                                  'in_progress') {
+                                            statusColor = const Color(
+                                              0xFF2563EB,
+                                            );
                                             statusBg = const Color(0xFFEFF6FF);
                                             statusText = 'SEDANG KERJA';
                                           }
 
-                                          final bool isMe = c['cleaner_id'] == _job['cleaner_id'];
-                                          final String nama = (cleanerInfo['nama'] ?? '-').toString().trim();
-                                          final String partnerPhone = (cleanerInfo['no_wa'] ?? cleanerInfo['no_hp'] ?? '').toString();
+                                          final bool isMe =
+                                              c['cleaner_id'] ==
+                                              _job['cleaner_id'];
+                                          final String nama =
+                                              (cleanerInfo['nama'] ?? '-')
+                                                  .toString()
+                                                  .trim();
+                                          final String partnerPhone =
+                                              (cleanerInfo['no_wa'] ??
+                                                      cleanerInfo['no_hp'] ??
+                                                      '')
+                                                  .toString();
 
                                           return Column(
                                             children: [
@@ -1777,61 +2112,123 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                                   InitialsAvatar(
                                                     name: nama,
                                                     size: 44,
-                                                    backgroundColor: isMe ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
-                                                    textColor: isMe ? const Color(0xFF2563EB) : const Color(0xFF475569),
-                                                    borderColor: isMe ? const Color(0xFFBFDBFE) : const Color(0xFFE2E8F0),
+                                                    backgroundColor: isMe
+                                                        ? const Color(
+                                                            0xFFEFF6FF,
+                                                          )
+                                                        : const Color(
+                                                            0xFFF1F5F9,
+                                                          ),
+                                                    textColor: isMe
+                                                        ? const Color(
+                                                            0xFF2563EB,
+                                                          )
+                                                        : const Color(
+                                                            0xFF475569,
+                                                          ),
+                                                    borderColor: isMe
+                                                        ? const Color(
+                                                            0xFFBFDBFE,
+                                                          )
+                                                        : const Color(
+                                                            0xFFE2E8F0,
+                                                          ),
                                                   ),
                                                   const SizedBox(width: 12),
                                                   Expanded(
                                                     child: Column(
-                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
                                                       children: [
                                                         Row(
                                                           children: [
                                                             Flexible(
                                                               child: Text(
-                                                                _toTitleCase(nama),
+                                                                _toTitleCase(
+                                                                  nama,
+                                                                ),
                                                                 style: GoogleFonts.inter(
-                                                                  fontSize: 14.5,
-                                                                  fontWeight: FontWeight.bold,
-                                                                  color: const Color(0xFF0F172A),
+                                                                  fontSize:
+                                                                      14.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  color: const Color(
+                                                                    0xFF0F172A,
+                                                                  ),
                                                                 ),
                                                                 maxLines: 1,
-                                                                overflow: TextOverflow.ellipsis,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
                                                               ),
                                                             ),
                                                             if (isMe)
                                                               Container(
-                                                                margin: const EdgeInsets.only(left: 6),
-                                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                                margin:
+                                                                    const EdgeInsets.only(
+                                                                      left: 6,
+                                                                    ),
+                                                                padding:
+                                                                    const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          7,
+                                                                      vertical:
+                                                                          2,
+                                                                    ),
                                                                 decoration: BoxDecoration(
-                                                                  color: const Color(0xFF2563EB),
-                                                                  borderRadius: BorderRadius.circular(6),
+                                                                  color: const Color(
+                                                                    0xFF2563EB,
+                                                                  ),
+                                                                  borderRadius:
+                                                                      BorderRadius.circular(
+                                                                        6,
+                                                                      ),
                                                                 ),
                                                                 child: Text(
                                                                   'ANDA',
                                                                   style: GoogleFonts.inter(
-                                                                    fontSize: 9.5,
-                                                                    fontWeight: FontWeight.w900,
-                                                                    color: Colors.white,
-                                                                    letterSpacing: 0.5,
+                                                                    fontSize:
+                                                                        9.5,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w900,
+                                                                    color: Colors
+                                                                        .white,
+                                                                    letterSpacing:
+                                                                        0.5,
                                                                   ),
                                                                 ),
                                                               ),
                                                           ],
                                                         ),
-                                                        if (partnerPhone.isNotEmpty) ...[
-                                                          const SizedBox(height: 3),
+                                                        if (partnerPhone
+                                                            .isNotEmpty) ...[
+                                                          const SizedBox(
+                                                            height: 3,
+                                                          ),
                                                           Row(
                                                             children: [
-                                                              const WhatsAppIcon(size: 12, color: Color(0xFF25D366)),
-                                                              const SizedBox(width: 4),
+                                                              const WhatsAppIcon(
+                                                                size: 12,
+                                                                color: Color(
+                                                                  0xFF25D366,
+                                                                ),
+                                                              ),
+                                                              const SizedBox(
+                                                                width: 4,
+                                                              ),
                                                               Text(
                                                                 partnerPhone,
                                                                 style: GoogleFonts.inter(
                                                                   fontSize: 12,
-                                                                  color: const Color(0xFF64748B),
-                                                                  fontWeight: FontWeight.w500,
+                                                                  color: const Color(
+                                                                    0xFF64748B,
+                                                                  ),
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w500,
                                                                 ),
                                                               ),
                                                             ],
@@ -1842,27 +2239,46 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                                   ),
                                                   const SizedBox(width: 8),
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 10,
+                                                          vertical: 5,
+                                                        ),
                                                     decoration: BoxDecoration(
                                                       color: statusBg,
-                                                      borderRadius: BorderRadius.circular(20),
-                                                      border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            20,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: statusColor
+                                                            .withValues(
+                                                              alpha: 0.3,
+                                                            ),
+                                                      ),
                                                     ),
                                                     child: Text(
                                                       statusText,
                                                       style: GoogleFonts.inter(
                                                         fontSize: 10.5,
-                                                        fontWeight: FontWeight.w800,
+                                                        fontWeight:
+                                                            FontWeight.w800,
                                                         color: statusColor,
                                                       ),
                                                     ),
                                                   ),
                                                 ],
                                               ),
-                                              if (index < cleanersData.length - 1)
+                                              if (index <
+                                                  cleanersData.length - 1)
                                                 const Padding(
-                                                  padding: EdgeInsets.symmetric(vertical: 12),
-                                                  child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+                                                  padding: EdgeInsets.symmetric(
+                                                    vertical: 12,
+                                                  ),
+                                                  child: Divider(
+                                                    height: 1,
+                                                    color: Color(0xFFF1F5F9),
+                                                  ),
                                                 ),
                                             ],
                                           );
@@ -1891,10 +2307,14 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  border: Border.all(
+                                    color: const Color(0xFFE2E8F0),
+                                  ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                                      color: const Color(
+                                        0xFF0F172A,
+                                      ).withValues(alpha: 0.04),
                                       blurRadius: 14,
                                       offset: const Offset(0, 4),
                                     ),
@@ -1917,7 +2337,8 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                     const SizedBox(width: 14),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             l['nama_layanan'] ?? '-',
@@ -1932,29 +2353,59 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                             children: [
                                               Expanded(
                                                 child: Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 4,
+                                                      ),
                                                   decoration: BoxDecoration(
-                                                    color: const Color(0xFFF1F5F9),
-                                                    borderRadius: BorderRadius.circular(8),
-                                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                                    color: const Color(
+                                                      0xFFF1F5F9,
+                                                    ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          8,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: const Color(
+                                                        0xFFE2E8F0,
+                                                      ),
+                                                    ),
                                                   ),
                                                   child: Row(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
                                                     children: [
                                                       const Padding(
-                                                        padding: EdgeInsets.only(top: 2),
-                                                        child: Icon(Icons.layers_rounded, size: 13, color: Color(0xFF64748B)),
+                                                        padding:
+                                                            EdgeInsets.only(
+                                                              top: 2,
+                                                            ),
+                                                        child: Icon(
+                                                          Icons.layers_rounded,
+                                                          size: 13,
+                                                          color: Color(
+                                                            0xFF64748B,
+                                                          ),
+                                                        ),
                                                       ),
                                                       const SizedBox(width: 5),
                                                       Expanded(
                                                         child: Text(
                                                           'Qty: ${d['qty'] ?? '1'}',
-                                                          style: GoogleFonts.inter(
-                                                            fontSize: 12,
-                                                            fontWeight: FontWeight.w700,
-                                                            color: const Color(0xFF334155),
-                                                            height: 1.3,
-                                                          ),
+                                                          style:
+                                                              GoogleFonts.inter(
+                                                                fontSize: 12,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
+                                                                color:
+                                                                    const Color(
+                                                                      0xFF334155,
+                                                                    ),
+                                                                height: 1.3,
+                                                              ),
                                                         ),
                                                       ),
                                                     ],
@@ -1996,7 +2447,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                                      color: const Color(
+                                        0xFFF59E0B,
+                                      ).withValues(alpha: 0.15),
                                       blurRadius: 12,
                                       offset: const Offset(0, 4),
                                     ),
@@ -2012,7 +2465,8 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                                         height: 20,
                                       ),
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Total Bonus Anda',
@@ -2084,7 +2538,11 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                           : const Color(0xFF059669),
                       foregroundColor: Colors.white,
                       elevation: 4,
-                      shadowColor: (isStartable ? const Color(0xFF2563EB) : const Color(0xFF059669)).withValues(alpha: 0.4),
+                      shadowColor:
+                          (isStartable
+                                  ? const Color(0xFF2563EB)
+                                  : const Color(0xFF059669))
+                              .withValues(alpha: 0.4),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -2101,7 +2559,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          isStartable ? 'Mulai Pekerjaan' : 'Selesaikan Pekerjaan',
+                          isStartable
+                              ? 'Mulai Pekerjaan'
+                              : 'Selesaikan Pekerjaan',
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -2120,7 +2580,14 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
 
   Widget _buildHeader(BuildContext context, String customerName) {
     return GradientHeader(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(context).padding.bottom > 0 ? MediaQuery.of(context).padding.bottom + 12 : 16),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        MediaQuery.of(context).padding.bottom > 0
+            ? MediaQuery.of(context).padding.bottom + 12
+            : 16,
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -2166,11 +2633,19 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.assignment_turned_in_rounded, size: 14, color: Colors.white),
+                const Icon(
+                  Icons.assignment_turned_in_rounded,
+                  size: 14,
+                  color: Colors.white,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   'Order Aktif',
-                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
@@ -2185,20 +2660,14 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
   // Cleaner mengirim bukti review Google / foto karcis parkir + nominal. HRD
   // memeriksa dan melakukan ACC, lalu nominalnya masuk ke slip gaji. Aturan
   // boleh-tidaknya mengajukan mengikuti App\Services\KlaimCleanerService::ajukan:
-  // review hanya setelah pekerjaan selesai dan sekali per pesanan, sedangkan
-  // karcis parkir boleh sejak pekerjaan dimulai dan wajib berisi nominal.
+  // review boleh setelah pekerjaan selesai (bisa diajukan berapapun meski belum
+  // di-ACC atau ditolak), sedangkan karcis parkir boleh sejak pekerjaan dimulai
+  // dan wajib berisi nominal.
 
   Widget _buildKlaimSection(String? status) {
     final klaims = (_job['klaims'] as List<dynamic>?) ?? const [];
     final bolehParkir = status == 'in_progress' || status == 'finished';
-
-    // Review hanya boleh sekali per pesanan, kecuali pengajuan sebelumnya ditolak.
-    final adaReviewAktif = klaims.any((k) {
-      if (k is! Map || k['jenis'] != 'review') return false;
-      final s = (k['status'] ?? '').toString();
-      return s == 'menunggu' || s == 'disetujui';
-    });
-    final bolehReview = status == 'finished' && !adaReviewAktif;
+    final bolehReview = status == 'finished';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2229,7 +2698,11 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
             children: [
               Text(
                 'Kirim bukti review Google atau foto karcis parkir Anda. Setelah disetujui HRD, nominalnya masuk ke slip gaji sebagai penggantian biaya.',
-                style: GoogleFonts.inter(fontSize: 12, color: AppColors.textMuted, height: 1.5),
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: AppColors.textMuted,
+                  height: 1.5,
+                ),
               ),
               if (klaims.isNotEmpty) ...[
                 const SizedBox(height: 14),
@@ -2248,12 +2721,20 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF64748B)),
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 15,
+                        color: Color(0xFF64748B),
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Pengajuan dibuka setelah pekerjaan dimulai. Bukti review Google baru bisa dikirim setelah pekerjaan selesai.',
-                          style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B), height: 1.4),
+                          style: GoogleFonts.inter(
+                            fontSize: 11.5,
+                            color: const Color(0xFF64748B),
+                            height: 1.4,
+                          ),
                         ),
                       ),
                     ],
@@ -2265,9 +2746,17 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                     if (bolehReview)
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: _isLoading ? null : () => _showKlaimSheet('review'),
+                          onPressed: _isLoading
+                              ? null
+                              : () => _showKlaimSheet('review'),
                           icon: const Icon(Icons.star_rate_rounded, size: 16),
-                          label: const Text('Review Google', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          label: const Text(
+                            'Review Google',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFFD97706),
                             side: const BorderSide(color: Color(0xFFFCD34D)),
@@ -2279,9 +2768,20 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                     if (bolehParkir)
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: _isLoading ? null : () => _showKlaimSheet('parkir'),
-                          icon: const Icon(Icons.local_parking_rounded, size: 16),
-                          label: const Text('Karcis Parkir', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          onPressed: _isLoading
+                              ? null
+                              : () => _showKlaimSheet('parkir'),
+                          icon: const Icon(
+                            Icons.local_parking_rounded,
+                            size: 16,
+                          ),
+                          label: const Text(
+                            'Karcis Parkir',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFF2563EB),
                             side: const BorderSide(color: Color(0xFFBFDBFE)),
@@ -2303,8 +2803,15 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
     final label = jenis == 'review' ? 'Review Google' : 'Karcis Parkir';
     final status = (klaim['status'] ?? 'menunggu').toString();
     final fotoUrl = (klaim['foto_url'] ?? '').toString();
-    final rawNominal = int.tryParse((klaim['nominal_disetujui'] ?? klaim['nominal_diajukan'] ?? 0).toString()) ?? 0;
-    final nominal = rawNominal > 0 ? rawNominal : (jenis == 'review' ? 5000 : 0);
+    final rawNominal =
+        int.tryParse(
+          (klaim['nominal_disetujui'] ?? klaim['nominal_diajukan'] ?? 0)
+              .toString(),
+        ) ??
+        0;
+    final nominal = rawNominal > 0
+        ? rawNominal
+        : (jenis == 'review' ? 5000 : 0);
     final catatanHrd = (klaim['catatan_hrd'] ?? '').toString();
     final catatanCleaner = (klaim['catatan_cleaner'] ?? '').toString();
 
@@ -2349,12 +2856,19 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: fotoUrl.isEmpty
-                    ? const Icon(Icons.image_outlined, size: 18, color: Color(0xFF94A3B8))
+                    ? const Icon(
+                        Icons.image_outlined,
+                        size: 18,
+                        color: Color(0xFF94A3B8),
+                      )
                     : Image.network(
                         fotoUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            const Icon(Icons.broken_image_outlined, size: 18, color: Color(0xFF94A3B8)),
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.broken_image_outlined,
+                          size: 18,
+                          color: Color(0xFF94A3B8),
+                        ),
                       ),
               ),
               const SizedBox(width: 10),
@@ -2364,22 +2878,40 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                   children: [
                     Text(
                       label,
-                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0F172A),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                       child: Text(
                         teks,
-                        style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: warna),
+                        style: GoogleFonts.inter(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                          color: warna,
+                        ),
                       ),
                     ),
                     if (nominal > 0) ...[
                       const SizedBox(height: 5),
                       Text(
                         _formatRupiah(nominal),
-                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: warna),
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: warna,
+                        ),
                       ),
                     ],
                   ],
@@ -2393,10 +2925,14 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: status == 'ditolak' ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
+                color: status == 'ditolak'
+                    ? const Color(0xFFFEF2F2)
+                    : const Color(0xFFECFDF5),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: status == 'ditolak' ? const Color(0xFFFECACA) : const Color(0xFFA7F3D0),
+                  color: status == 'ditolak'
+                      ? const Color(0xFFFECACA)
+                      : const Color(0xFFA7F3D0),
                 ),
               ),
               child: Text(
@@ -2404,7 +2940,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: status == 'ditolak' ? const Color(0xFF991B1B) : const Color(0xFF065F46),
+                  color: status == 'ditolak'
+                      ? const Color(0xFF991B1B)
+                      : const Color(0xFF065F46),
                 ),
               ),
             ),
@@ -2413,7 +2951,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
             const SizedBox(height: 8),
             Text(
               'Catatan Anda: $catatanCleaner',
-              style: GoogleFonts.inter(fontSize: 11.5, color: AppColors.textMuted),
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                color: AppColors.textMuted,
+              ),
             ),
           ],
           // Tombol aksi hanya untuk klaim yang belum diproses HRD: edit di kiri, hapus di kanan.
@@ -2423,9 +2964,17 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _isLoading ? null : () => _showKlaimSheet(jenis, klaim: klaim),
+                    onPressed: _isLoading
+                        ? null
+                        : () => _showKlaimSheet(jenis, klaim: klaim),
                     icon: const Icon(Icons.edit_rounded, size: 15),
-                    label: const Text('Edit', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    label: const Text(
+                      'Edit',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF2563EB),
                       side: const BorderSide(color: Color(0xFFBFDBFE)),
@@ -2436,9 +2985,17 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _isLoading ? null : () => _batalkanKlaim((klaim['id'] ?? '').toString()),
+                    onPressed: _isLoading
+                        ? null
+                        : () => _batalkanKlaim((klaim['id'] ?? '').toString()),
                     icon: const Icon(Icons.delete_outline_rounded, size: 15),
-                    label: const Text('Hapus', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    label: const Text(
+                      'Hapus',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.error,
                       side: const BorderSide(color: Color(0xFFFECACA)),
@@ -2463,8 +3020,8 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
     final nominalCtrl = TextEditingController(
       text: modeEdit
           ? (int.tryParse((klaim['nominal_diajukan'] ?? 0).toString()) ?? 0) > 0
-              ? (klaim['nominal_diajukan']).toString()
-              : ''
+                ? (klaim['nominal_diajukan']).toString()
+                : ''
           : '',
     );
     final catatanCtrl = TextEditingController(
@@ -2483,7 +3040,11 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
         return StatefulBuilder(
           builder: (context, setSheetState) {
             Future<void> ambilFoto(ImageSource source) async {
-              final picked = await picker.pickImage(source: source, imageQuality: 80, maxWidth: 1600);
+              final picked = await picker.pickImage(
+                source: source,
+                imageQuality: 80,
+                maxWidth: 1600,
+              );
               if (picked != null) {
                 setSheetState(() => foto = File(picked.path));
               }
@@ -2492,23 +3053,34 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
             Future<void> kirim() async {
               if (!modeEdit && foto == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Foto bukti wajib diunggah'), backgroundColor: AppColors.error),
+                  const SnackBar(
+                    content: Text('Foto bukti wajib diunggah'),
+                    backgroundColor: AppColors.error,
+                  ),
                 );
                 return;
               }
 
               int? nominal;
               if (jenis == 'parkir') {
-                nominal = int.tryParse(nominalCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''));
+                nominal = int.tryParse(
+                  nominalCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+                );
                 if (nominal == null || nominal < 1) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Nominal parkir wajib diisi'), backgroundColor: AppColors.error),
+                    const SnackBar(
+                      content: Text('Nominal parkir wajib diisi'),
+                      backgroundColor: AppColors.error,
+                    ),
                   );
                   return;
                 }
                 if (nominal > 1000000) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Nominal parkir maksimal Rp1.000.000'), backgroundColor: AppColors.error),
+                    const SnackBar(
+                      content: Text('Nominal parkir maksimal Rp1.000.000'),
+                      backgroundColor: AppColors.error,
+                    ),
                   );
                   return;
                 }
@@ -2521,7 +3093,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
               try {
                 void lapor(int dikirim, int total) {
                   if (total <= 0) return;
-                  final persen = ((dikirim / total) * 100).clamp(0, 100).round();
+                  final persen = ((dikirim / total) * 100)
+                      .clamp(0, 100)
+                      .round();
                   if (!context.mounted) return;
                   setSheetState(() => progres = persen);
                 }
@@ -2549,9 +3123,11 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                 if (!mounted) return;
                 ScaffoldMessenger.of(this.context).showSnackBar(
                   SnackBar(
-                    content: Text(modeEdit
-                        ? 'Klaim berhasil diperbarui dan tetap menunggu ACC HRD'
-                        : 'Klaim terkirim dan menunggu ACC HRD'),
+                    content: Text(
+                      modeEdit
+                          ? 'Klaim berhasil diperbarui dan tetap menunggu ACC HRD'
+                          : 'Klaim terkirim dan menunggu ACC HRD',
+                    ),
                     backgroundColor: AppColors.statusDone,
                   ),
                 );
@@ -2561,7 +3137,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                 if (!context.mounted) return;
                 setSheetState(() => mengirim = false);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: AppColors.error),
+                  SnackBar(
+                    content: Text(e.toString().replaceAll('Exception: ', '')),
+                    backgroundColor: AppColors.error,
+                  ),
                 );
               }
             }
@@ -2586,26 +3165,39 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                       child: Container(
                         width: 40,
                         height: 4,
-                        decoration: BoxDecoration(color: const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(2)),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFCBD5E1),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
                     Text(
                       modeEdit
                           ? 'Ubah ${jenis == 'review' ? 'Bukti Review Google' : 'Karcis Parkir'}'
-                          : (jenis == 'review' ? 'Bukti Review Google' : 'Foto Karcis Parkir'),
-                      style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                          : (jenis == 'review'
+                                ? 'Bukti Review Google'
+                                : 'Foto Karcis Parkir'),
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0F172A),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       modeEdit
                           ? (jenis == 'review'
-                              ? 'Perbarui bukti atau catatan. Nominal mengikuti tarif yang ditetapkan HRD.'
-                              : 'Perbarui foto karcis, nominal, atau catatan Anda.')
+                                ? 'Perbarui bukti atau catatan. Nominal mengikuti tarif yang ditetapkan HRD.'
+                                : 'Perbarui foto karcis, nominal, atau catatan Anda.')
                           : (jenis == 'review'
-                              ? 'Unggah tangkapan layar ulasan yang Anda berikan. Nominal mengikuti tarif yang ditetapkan HRD.'
-                              : 'Unggah foto karcis parkir beserta nominal biaya yang Anda bayarkan.'),
-                      style: GoogleFonts.inter(fontSize: 12, color: AppColors.textMuted, height: 1.5),
+                                ? 'Unggah tangkapan layar ulasan yang Anda berikan. Nominal mengikuti tarif yang ditetapkan HRD.'
+                                : 'Unggah foto karcis parkir beserta nominal biaya yang Anda bayarkan.'),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                        height: 1.5,
+                      ),
                     ),
                     const SizedBox(height: 16),
 
@@ -2614,26 +3206,41 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                       onTap: mengirim
                           ? null
                           : () async {
-                              final source = await showModalBottomSheet<ImageSource>(
-                                context: context,
-                                builder: (c) => SafeArea(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      ListTile(
-                                        leading: const Icon(Icons.photo_camera_rounded),
-                                        title: const Text('Ambil dari Kamera'),
-                                        onTap: () => Navigator.pop(c, ImageSource.camera),
+                              final source =
+                                  await showModalBottomSheet<ImageSource>(
+                                    context: context,
+                                    builder: (c) => SafeArea(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          ListTile(
+                                            leading: const Icon(
+                                              Icons.photo_camera_rounded,
+                                            ),
+                                            title: const Text(
+                                              'Ambil dari Kamera',
+                                            ),
+                                            onTap: () => Navigator.pop(
+                                              c,
+                                              ImageSource.camera,
+                                            ),
+                                          ),
+                                          ListTile(
+                                            leading: const Icon(
+                                              Icons.photo_library_rounded,
+                                            ),
+                                            title: const Text(
+                                              'Pilih dari Galeri',
+                                            ),
+                                            onTap: () => Navigator.pop(
+                                              c,
+                                              ImageSource.gallery,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      ListTile(
-                                        leading: const Icon(Icons.photo_library_rounded),
-                                        title: const Text('Pilih dari Galeri'),
-                                        onTap: () => Navigator.pop(c, ImageSource.gallery),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
+                                    ),
+                                  );
                               if (source != null) await ambilFoto(source);
                             },
                       child: Container(
@@ -2649,42 +3256,63 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                             ? Image.file(foto!, fit: BoxFit.cover)
                             // Mode edit tanpa foto baru: tampilkan bukti lama agar tidak terlihat kosong.
                             : (modeEdit && fotoLamaUrl.isNotEmpty)
-                                ? Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Image.network(
-                                        fotoLamaUrl,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => const Center(
-                                          child: Icon(Icons.image_outlined, size: 30, color: Color(0xFF94A3B8)),
-                                        ),
+                            ? Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Image.network(
+                                    fotoLamaUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const Center(
+                                      child: Icon(
+                                        Icons.image_outlined,
+                                        size: 30,
+                                        color: Color(0xFF94A3B8),
                                       ),
-                                      Positioned(
-                                        left: 8,
-                                        bottom: 8,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(alpha: 0.6),
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            'Foto saat ini — ketuk untuk ganti',
-                                            style: GoogleFonts.inter(fontSize: 10, color: Colors.white),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.add_a_photo_rounded, size: 34, color: Color(0xFF94A3B8)),
-                                      const SizedBox(height: 8),
-                                      Text('Ketuk untuk mengunggah foto',
-                                          style: GoogleFonts.inter(fontSize: 12.5, color: AppColors.textMuted)),
-                                    ],
+                                    ),
                                   ),
+                                  Positioned(
+                                    left: 8,
+                                    bottom: 8,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.6,
+                                        ),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        'Foto saat ini — ketuk untuk ganti',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 10,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.add_a_photo_rounded,
+                                    size: 34,
+                                    color: Color(0xFF94A3B8),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Ketuk untuk mengunggah foto',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12.5,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
                     ),
 
@@ -2721,11 +3349,19 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                         children: [
                           Text(
                             'Mengunggah…',
-                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textMuted,
+                            ),
                           ),
                           Text(
                             '$progres%',
-                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
                           ),
                         ],
                       ),
@@ -2736,7 +3372,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                           value: progres <= 0 ? null : progres / 100,
                           minHeight: 8,
                           backgroundColor: const Color(0xFFE2E8F0),
-                          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            AppColors.primary,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -2749,13 +3387,23 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                         onPressed: mengirim ? null : kirim,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                         child: Text(
                           mengirim
-                              ? (progres > 0 ? 'Mengunggah $progres%' : 'Menyiapkan…')
-                              : (modeEdit ? 'Simpan Perubahan' : 'Kirim ke HRD'),
-                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                              ? (progres > 0
+                                    ? 'Mengunggah $progres%'
+                                    : 'Menyiapkan…')
+                              : (modeEdit
+                                    ? 'Simpan Perubahan'
+                                    : 'Kirim ke HRD'),
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -2777,15 +3425,26 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Batalkan pengajuan?', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold)),
-        content: Text('Pengajuan ini akan dihapus dan tidak masuk ke slip gaji.',
-            style: GoogleFonts.inter(fontSize: 13)),
+        title: Text(
+          'Batalkan pengajuan?',
+          style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Pengajuan ini akan dihapus dan tidak masuk ke slip gaji.',
+          style: GoogleFonts.inter(fontSize: 13),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tidak')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Tidak'),
+          ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Batalkan', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Batalkan',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -2798,7 +3457,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
       await _klaimService.batalkanKlaim(id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pengajuan dibatalkan'), backgroundColor: AppColors.statusDone),
+        const SnackBar(
+          content: Text('Pengajuan dibatalkan'),
+          backgroundColor: AppColors.statusDone,
+        ),
       );
       _hasChanged = true;
       await _refreshDetail();
@@ -2806,7 +3468,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -2828,7 +3493,11 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('Video Pengerjaan', Icons.videocam_rounded, badgeText: 'Opsional'),
+        _buildSectionTitle(
+          'Video Pengerjaan',
+          Icons.videocam_rounded,
+          badgeText: 'Opsional',
+        ),
         const SizedBox(height: 10),
         Container(
           width: double.infinity,
@@ -2850,12 +3519,26 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
             children: [
               Text(
                 'Unggah video kondisi sebelum dan sesudah pengerjaan sebagai bukti tambahan selain foto. Maksimal 45MB per video.',
-                style: GoogleFonts.inter(fontSize: 12, color: AppColors.textMuted, height: 1.5),
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: AppColors.textMuted,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 14),
-              _buildVideoRow('Sebelum (Start)', 'start', videoUntuk('start'), bolehStart),
+              _buildVideoRow(
+                'Sebelum (Start)',
+                'start',
+                videoUntuk('start'),
+                bolehStart,
+              ),
               const SizedBox(height: 10),
-              _buildVideoRow('Sesudah (Finish)', 'finish', videoUntuk('finish'), bolehFinish),
+              _buildVideoRow(
+                'Sesudah (Finish)',
+                'finish',
+                videoUntuk('finish'),
+                bolehFinish,
+              ),
             ],
           ),
         ),
@@ -2863,7 +3546,12 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
     );
   }
 
-  Widget _buildVideoRow(String judul, String tipe, Map<String, dynamic>? video, bool bolehUnggah) {
+  Widget _buildVideoRow(
+    String judul,
+    String tipe,
+    Map<String, dynamic>? video,
+    bool bolehUnggah,
+  ) {
     final videoUrl = (video?['video_url'] ?? '').toString();
     final adaVideo = videoUrl.isNotEmpty;
     final mengunggah = _videoUploading[tipe] == true;
@@ -2884,13 +3572,19 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: adaVideo ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                  color: adaVideo
+                      ? const Color(0xFFECFDF5)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
-                  adaVideo ? Icons.videocam_rounded : Icons.videocam_off_rounded,
+                  adaVideo
+                      ? Icons.videocam_rounded
+                      : Icons.videocam_off_rounded,
                   size: 18,
-                  color: adaVideo ? const Color(0xFF059669) : const Color(0xFF94A3B8),
+                  color: adaVideo
+                      ? const Color(0xFF059669)
+                      : const Color(0xFF94A3B8),
                 ),
               ),
               const SizedBox(width: 10),
@@ -2898,18 +3592,31 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(judul, style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A))),
+                    Text(
+                      judul,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0F172A),
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       menghapus
                           ? 'Menghapus…'
                           : (mengunggah
-                              ? 'Mengunggah… $progres%'
-                              : (adaVideo ? 'Sudah diunggah' : 'Belum ada video')),
+                                ? 'Mengunggah… $progres%'
+                                : (adaVideo
+                                      ? 'Sudah diunggah'
+                                      : 'Belum ada video')),
                       style: GoogleFonts.inter(
                         fontSize: 11,
-                        color: (mengunggah || menghapus) ? AppColors.primary : AppColors.textMuted,
-                        fontWeight: (mengunggah || menghapus) ? FontWeight.w600 : FontWeight.normal,
+                        color: (mengunggah || menghapus)
+                            ? AppColors.primary
+                            : AppColors.textMuted,
+                        fontWeight: (mengunggah || menghapus)
+                            ? FontWeight.w600
+                            : FontWeight.normal,
                       ),
                     ),
                   ],
@@ -2930,8 +3637,17 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                       filePath: videoUrl,
                       title: judul,
                     ),
-                    icon: const Icon(Icons.play_circle_outline_rounded, size: 15),
-                    label: const Text('Putar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    icon: const Icon(
+                      Icons.play_circle_outline_rounded,
+                      size: 15,
+                    ),
+                    label: const Text(
+                      'Putar',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF2563EB),
                       side: const BorderSide(color: Color(0xFFBFDBFE)),
@@ -2945,7 +3661,13 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () => _pilihVideo(tipe),
                       icon: const Icon(Icons.refresh_rounded, size: 15),
-                      label: const Text('Ganti', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      label: const Text(
+                        'Ganti',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFD97706),
                         side: const BorderSide(color: Color(0xFFFCD34D)),
@@ -2958,7 +3680,13 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () => _hapusVideo(tipe, judul),
                       icon: const Icon(Icons.delete_outline_rounded, size: 15),
-                      label: const Text('Hapus', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      label: const Text(
+                        'Hapus',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.error,
                         side: const BorderSide(color: Color(0xFFFECACA)),
@@ -2979,7 +3707,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
               child: OutlinedButton.icon(
                 onPressed: () => _pilihVideo(tipe),
                 icon: const Icon(Icons.upload_rounded, size: 15),
-                label: const Text('Unggah Video', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                label: const Text(
+                  'Unggah Video',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   side: const BorderSide(color: Color(0xFFBFDBFE)),
@@ -2998,7 +3729,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
                 value: progres <= 0 ? null : progres / 100,
                 minHeight: 6,
                 backgroundColor: const Color(0xFFE2E8F0),
-                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.primary,
+                ),
               ),
             ),
           ],
@@ -3012,13 +3745,19 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Hapus video $judul?', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold)),
+        title: Text(
+          'Hapus video $judul?',
+          style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold),
+        ),
         content: Text(
           'Video ini akan dihapus permanen. Anda bisa mengunggah ulang selama pekerjaan masih berjalan.',
           style: GoogleFonts.inter(fontSize: 13, height: 1.5),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tidak')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Tidak'),
+          ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
@@ -3036,7 +3775,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
       if (!mounted) return;
       setState(() => _videoMenghapus[tipe] = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Video dihapus'), backgroundColor: AppColors.statusDone),
+        const SnackBar(
+          content: Text('Video dihapus'),
+          backgroundColor: AppColors.statusDone,
+        ),
       );
       _hasChanged = true;
       await _refreshDetail();
@@ -3044,7 +3786,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
       if (!mounted) return;
       setState(() => _videoMenghapus[tipe] = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -3063,7 +3808,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
       if (ukuran > 45 * 1024 * 1024) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Ukuran video maksimal 45MB'), backgroundColor: AppColors.error),
+          const SnackBar(
+            content: Text('Ukuran video maksimal 45MB'),
+            backgroundColor: AppColors.error,
+          ),
         );
         return;
       }
@@ -3080,7 +3828,9 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
         onProgress: (dikirim, total) {
           if (total <= 0 || !mounted) return;
           setState(() {
-            _videoProgress[tipe] = ((dikirim / total) * 100).clamp(0, 100).round();
+            _videoProgress[tipe] = ((dikirim / total) * 100)
+                .clamp(0, 100)
+                .round();
           });
         },
       );
@@ -3091,7 +3841,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
         _videoProgress[tipe] = 0;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Video berhasil diunggah'), backgroundColor: AppColors.statusDone),
+        const SnackBar(
+          content: Text('Video berhasil diunggah'),
+          backgroundColor: AppColors.statusDone,
+        ),
       );
       _hasChanged = true;
       await _refreshDetail();
@@ -3102,7 +3855,10 @@ class _CleanerJobDetailScreenState extends State<CleanerJobDetailScreen> {
         _videoProgress[tipe] = 0;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
