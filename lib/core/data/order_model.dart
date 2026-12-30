@@ -441,6 +441,8 @@ class OrderPayment {
     this.diskonPersen,
     this.totalSetelahDiskon,
     this.approvedAt,
+    this.createdAt,
+    this.approvalSource,
   });
 
   int id;
@@ -454,6 +456,10 @@ class OrderPayment {
   double? diskonPersen;
   int? totalSetelahDiskon;
   DateTime? approvedAt;
+  DateTime? createdAt;
+  String? approvalSource;
+
+  DateTime? get tanggalPembayaran => approvedAt ?? createdAt;
 
   factory OrderPayment.fromJson(Map<String, dynamic> json) {
     return OrderPayment(
@@ -493,7 +499,9 @@ class OrderPayment {
       pph: json['pph'] != null ? (double.tryParse(json['pph'].toString())?.toInt()) : null,
       diskonPersen: json['diskon_persen'] != null ? double.tryParse(json['diskon_persen'].toString()) : 0.0,
       totalSetelahDiskon: json['total_setelah_diskon'] != null ? (double.tryParse(json['total_setelah_diskon'].toString())?.toInt()) : null,
-      approvedAt: json['approved_at'] != null ? DateTime.tryParse(json['approved_at'].toString()) : null,
+      approvedAt: TimezoneHelper.parseServerTimestamp(json['approved_at']),
+      createdAt: TimezoneHelper.parseServerTimestamp(json['created_at']),
+      approvalSource: json['approval_source']?.toString(),
     );
   }
 }

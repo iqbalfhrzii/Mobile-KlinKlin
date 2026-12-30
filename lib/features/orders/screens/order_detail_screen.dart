@@ -10,6 +10,8 @@ import '../../../core/data/order_model.dart';
 import '../services/order_service.dart';
 import 'create_order_screen.dart';
 import '../../payment/screens/payment_detail_screen.dart';
+import '../../payment/services/payment_service.dart';
+import '../../payment/widgets/moota_payment_link_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/services/pdf_invoice_service.dart';
@@ -29,8 +31,24 @@ class OrderDetailScreen extends StatefulWidget {
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   final OrderService _orderService = OrderService();
+  final PaymentService _paymentService = PaymentService();
   late OrderModel _o;
   bool _isLoading = false;
+  Map<String, dynamic>? _paymentLinkMeta;
+
+  bool get _isMootaProvider =>
+      (_paymentLinkMeta?['provider'] ?? '').toString().toLowerCase() == 'moota';
+
+  String? get _activePaymentLinkUrl {
+    final link = _paymentLinkMeta?['payment_link'];
+    if (link is Map && (link['status'] ?? '').toString().toLowerCase() == 'active') {
+      final singkat = (link['url_singkat'] ?? '').toString().trim();
+      if (singkat.isNotEmpty) return singkat;
+      final full = (link['url'] ?? '').toString().trim();
+      if (full.isNotEmpty) return full;
+    }
+    return null;
+  }
 
   bool get _isPaid {
     final s = _o.paymentStatus.toLowerCase();
@@ -468,7 +486,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Future<void> _fetchDetail() async {
     setState(() => _isLoading = true);
     try {
-      final updatedOrder = await _orderService.fetchOrderDetail(_o.id);
+      final results = await Future.wait([
+        _orderService.fetchOrderDetail(_o.id),
+        _paymentService.getPaymentLink(_o.id).catchError((_) => <String, dynamic>{}),
+      ]);
+      final updatedOrder = results[0] as OrderModel;
+      final linkMeta = results[1] as Map<String, dynamic>;
       final prefs = await SharedPreferences.getInstance();
       final cachedMethod = prefs.getString('order_payment_method_${_o.id}');
       if (cachedMethod != null && updatedOrder.paymentMethod == '-') {
@@ -477,6 +500,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       if (mounted) {
         setState(() {
           _o = updatedOrder;
+          if (linkMeta.isNotEmpty) {
+            _paymentLinkMeta = linkMeta;
+          }
           _isLoading = false;
         });
       }
@@ -822,6 +848,29 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     _buildCleanerPhotosCard(o),
                     const SizedBox(height: 12),
                     _buildPaymentCard(o),
+                    if (!widget.isReadOnly &&
+                        _paymentLinkMeta != null &&
+                        _paymentLinkMeta?['payment_link'] is Map) ...[
+                      const SizedBox(height: 12),
+                      MootaPaymentLinkCard(
+                        order: o,
+                        paymentLinkMeta: _paymentLinkMeta!,
+                        isPaid: _isPaid,
+                        isCancelled: _isCancelled,
+                        onChanged: _fetchDetail,
+                        onOpenManualPayment: () async {
+                          final changed = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PaymentDetailScreen(order: o),
+                            ),
+                          );
+                          if (changed == true && mounted) {
+                            _fetchDetail();
+                          }
+                        },
+                      ),
+                    ],
                     if (o.notes.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       _buildNotesCard(o),
@@ -3396,6 +3445,27 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final int pphValue = (totalSetelahDiskon * (pphPersen / 100)).round();
     final int totalAkhir = totalSetelahDiskon + ppnValue - pphValue;
 
+    final String? activeLinkUrl = _activePaymentLinkUrl;
+    final String paymentSection;
+    if (_isMootaProvider) {
+      if (activeLinkUrl != null) {
+        paymentSection = '''
+*Link Pembayaran:*
+$activeLinkUrl
+Silakan pilih bank tujuan di halaman tersebut, lalu transfer sesuai nominal yang tertera (termasuk 3 angka kode unik).
+''';
+      } else {
+        paymentSection = '';
+      }
+    } else {
+      paymentSection = '''
+Transfer hanya ke No. Rekening Berikut:
+*Mandiri 1780022255554*
+*BCA 8640679949*
+an. KLINKLIN INDONESIA GROUP
+''';
+    }
+
     final message =
         '''Halo Kak $customerName
 Terimakasih sudah melakukan pemesanan di Klinklin $branchName, Berikut Rinciannya :
@@ -3422,12 +3492,7 @@ Bagi customer yang membutuhkan *faktur pajak*, mohon mengirimkan *NPWP* untuk ke
 
 Apabila NPWP tidak dikirimkan, transaksi akan dicatat sebagai *faktur pajak digunggung*.
 Terima kasih atas perhatian dan kerja samanya. 🙏
-
-Transfer hanya ke No. Rekening Berikut:
-*Mandiri 1780022255554*
-*BCA 8640679949*
-an. KLINKLIN INDONESIA GROUP
-
+$paymentSection
 
 ⚠️ *PENTING & HARAP DIBACA :*
 Pembayaran ini SAH jika disertai Invoice Resmi Berupa file PDF.

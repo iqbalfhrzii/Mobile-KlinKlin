@@ -4,6 +4,7 @@ import '../../../core/widgets/app_confirmation_dialog.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/payment_service.dart';
+import '../widgets/moota_payment_link_card.dart';
 import '../../orders/services/order_service.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/theme/app_colors.dart';
@@ -24,20 +25,47 @@ class PaymentDetailScreen extends StatefulWidget {
 class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
   late OrderModel _o;
   bool _isLoading = false;
+  Map<String, dynamic>? _paymentLinkMeta;
+
+  bool get _isMootaProvider =>
+      (_paymentLinkMeta?['provider'] ?? '').toString().toLowerCase() == 'moota';
+
+  bool get _hasAnyPaymentLink => _paymentLinkMeta?['payment_link'] is Map;
+
+  bool get _hasActivePaymentLink => _paymentLinkMeta?['has_active_link'] == true;
 
   @override
   void initState() {
     super.initState();
     _o = widget.order;
+    _fetchPaymentLink();
+  }
+
+  Future<void> _fetchPaymentLink() async {
+    try {
+      final meta = await PaymentService().getPaymentLink(_o.id);
+      if (mounted) {
+        setState(() => _paymentLinkMeta = meta);
+      }
+    } catch (_) {
+      // Abaikan diam-diam agar form manual tetap bisa dipakai jika server belum mendukung
+    }
   }
 
   Future<void> _refreshOrder() async {
     setState(() => _isLoading = true);
     try {
-      final updatedOrder = await OrderService().fetchOrderDetail(_o.id);
+      final results = await Future.wait([
+        OrderService().fetchOrderDetail(_o.id),
+        PaymentService().getPaymentLink(_o.id).catchError((_) => <String, dynamic>{}),
+      ]);
       if (mounted) {
         setState(() {
-          _o = updatedOrder;
+          _o = results[0] as OrderModel;
+          final meta = results[1] as Map<String, dynamic>;
+          if (meta.isNotEmpty) {
+            _paymentLinkMeta = meta;
+          }
           _isLoading = false;
         });
       }
@@ -97,6 +125,17 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildAmountHero(),
+                        if (_paymentLinkMeta != null && _hasAnyPaymentLink) ...[
+                          const SizedBox(height: 14),
+                          MootaPaymentLinkCard(
+                            order: _o,
+                            paymentLinkMeta: _paymentLinkMeta!,
+                            isPaid: _isPaid,
+                            isCancelled: _isCancelled,
+                            onChanged: _refreshOrder,
+                            onOpenManualPayment: () => _showPpnSelectionModal(context),
+                          ),
+                        ],
                         const SizedBox(height: 14),
                         _buildCustomerCard(),
                         const SizedBox(height: 12),
@@ -1505,60 +1544,62 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
               ),
             ),
           ],
-          // Primary CTA — Pay
-          GestureDetector(
-            onTap: () => _showPpnSelectionModal(context),
-            child: Container(
-              width: double.infinity,
-              height: 52,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.primary, Color(0xFF0070CC)],
+          // Primary CTA — Pay (disembunyikan saat link pembayaran Moota aktif agar tidak bentrok)
+          if (!_hasActivePaymentLink) ...[
+            GestureDetector(
+              onTap: () => _showPpnSelectionModal(context),
+              child: Container(
+                width: double.infinity,
+                height: 52,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primary, Color(0xFF0070CC)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
                 ),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.35),
-                    blurRadius: 14,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.payments_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        buttonLabel,
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.payments_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _isMootaProvider ? 'Ajukan Pembayaran' : buttonLabel,
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
-                      ),
-                      Text(
-                        _fmt(_o.total),
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          color: Colors.white.withValues(alpha: 0.8),
+                        Text(
+                          _fmt(_o.total),
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: Colors.white.withValues(alpha: 0.8),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
+          ],
           // Secondary — Cancel
           GestureDetector(
             onTap: () => _showCancelSheet(context),
@@ -1937,31 +1978,58 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
     List<File> selectedProofs = [];
     bool isSubmitting = false;
     String? errorMsg;
+    final List<Map<String, dynamic>> mootaRekenings =
+        (_paymentLinkMeta?['rekening'] is List)
+            ? (_paymentLinkMeta!['rekening'] as List)
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+            : <Map<String, dynamic>>[];
     final ImagePicker picker = ImagePicker();
-    final methods = [
-      {
-        'id': 'Transfer BCA',
-        'icon': Icons.account_balance_rounded,
-        'desc': 'BCA 8640679949 a.n KLINKLIN INDONESIA GROUP',
-      },
-      {
-        'id': 'Transfer Mandiri',
-        'icon': Icons.account_balance_rounded,
-        'desc': 'Mandiri 1780022255554 a.n KLINKLIN INDONESIA GROUP',
-      },
-      {
-        'id': 'QRIS',
-        'icon': Icons.qr_code_scanner_rounded,
-        'desc': 'Scan QR di kasir',
-      },
-      {
-        'id': 'Tunai',
-        'icon': Icons.payments_rounded,
-        'desc': 'Bayar langsung ke petugas',
-      },
-    ];
-    String selectedMethod = 'Transfer BCA';
-    if (_o.paymentMethod.toLowerCase().contains('mandiri')) {
+    final List<Map<String, dynamic>> methods = _isMootaProvider
+        ? [
+            {
+              'id': 'Pembayaran Otomatis',
+              'icon': Icons.bolt_rounded,
+              'desc': mootaRekenings.isNotEmpty
+                  ? 'Transfer Bank (${mootaRekenings.map((r) => r['bank']).join(', ')}) • Verifikasi otomatis Moota'
+                  : 'Transfer Bank • Verifikasi mutasi otomatis (Moota)',
+            },
+            {
+              'id': 'QRIS',
+              'icon': Icons.qr_code_scanner_rounded,
+              'desc': 'Scan QR di kasir (manual)',
+            },
+            {
+              'id': 'Tunai',
+              'icon': Icons.payments_rounded,
+              'desc': 'Bayar langsung ke petugas (manual)',
+            },
+          ]
+        : [
+            {
+              'id': 'Transfer BCA',
+              'icon': Icons.account_balance_rounded,
+              'desc': 'BCA 8640679949 a.n KLINKLIN INDONESIA GROUP',
+            },
+            {
+              'id': 'Transfer Mandiri',
+              'icon': Icons.account_balance_rounded,
+              'desc': 'Mandiri 1780022255554 a.n KLINKLIN INDONESIA GROUP',
+            },
+            {
+              'id': 'QRIS',
+              'icon': Icons.qr_code_scanner_rounded,
+              'desc': 'Scan QR di kasir',
+            },
+            {
+              'id': 'Tunai',
+              'icon': Icons.payments_rounded,
+              'desc': 'Bayar langsung ke petugas',
+            },
+          ];
+    String selectedMethod = _isMootaProvider ? 'Pembayaran Otomatis' : 'Transfer BCA';
+    if (!_isMootaProvider && _o.paymentMethod.toLowerCase().contains('mandiri')) {
       selectedMethod = 'Transfer Mandiri';
     } else if (_o.paymentMethod.toLowerCase().contains('qris')) {
       selectedMethod = 'QRIS';
@@ -2033,7 +2101,9 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Upload Bukti Bayar',
+                              selectedMethod == 'Pembayaran Otomatis'
+                                  ? 'Ajukan Pembayaran'
+                                  : 'Upload Bukti Bayar',
                               style: GoogleFonts.inter(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -2516,221 +2586,243 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
 
                   const SizedBox(height: 16),
 
-                  // Note (optional)
-                  Text(
-                    'Catatan (opsional)',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                  TextField(
-                    controller: noteCtrl,
-                    maxLines: 2,
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      color: AppColors.textDark,
-                    ),
-                    decoration: InputDecoration(
-                      hintText:
-                          'cth. Ref transfer: 12345, sudah konfirmasi CS...',
-                      filled: true,
-                      fillColor: AppColors.background,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
+                  if (selectedMethod == 'Pembayaran Otomatis') ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                      ),
+                      child: Text(
+                        mootaRekenings.isEmpty
+                            ? 'Belum ada rekening penerimaan Moota yang aktif. Hubungi admin.'
+                            : 'Customer akan memilih bank tujuan sendiri di halaman bayar (${mootaRekenings.map((r) => r['bank']).join(', ')}). Kode unik 3 digit dibuat otomatis setelah bank dipilih.',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: mootaRekenings.isEmpty ? AppColors.error : const Color(0xFF1E40AF),
+                          height: 1.4,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Proof upload
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Bukti Pembayaran (Maks. 2 Foto)',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textDark,
-                        ),
+                  ] else ...[
+                    // Note (optional)
+                    Text(
+                      'Catatan (opsional)',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textDark,
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                        decoration: BoxDecoration(
-                          color: selectedProofs.isNotEmpty ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: selectedProofs.isNotEmpty ? const Color(0xFFBFDBFE) : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: Text(
-                          '${selectedProofs.length}/2 Foto',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: selectedProofs.isNotEmpty ? const Color(0xFF2563EB) : const Color(0xFF64748B),
-                          ),
-                        ),
+                    ),
+                    TextField(
+                      controller: noteCtrl,
+                      maxLines: 2,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: AppColors.textDark,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-
-                  // List of uploaded proofs
-                  if (selectedProofs.isNotEmpty) ...[
-                    ...selectedProofs.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final file = entry.value;
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.statusDoneBg,
+                      decoration: InputDecoration(
+                        hintText:
+                            'cth. Ref transfer: 12345, sudah konfirmasi CS...',
+                        filled: true,
+                        fillColor: AppColors.background,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.statusDone.withValues(alpha: 0.3),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Proof upload
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Bukti Pembayaran (Maks. 2 Foto)',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textDark,
                           ),
                         ),
-                        child: Row(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.file(
-                                file,
-                                width: 44,
-                                height: 44,
-                                fit: BoxFit.cover,
-                              ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                          decoration: BoxDecoration(
+                            color: selectedProofs.isNotEmpty ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: selectedProofs.isNotEmpty ? const Color(0xFFBFDBFE) : const Color(0xFFE2E8F0),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
+                          ),
+                          child: Text(
+                            '${selectedProofs.length}/2 Foto',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: selectedProofs.isNotEmpty ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // List of uploaded proofs
+                    if (selectedProofs.isNotEmpty) ...[
+                      ...selectedProofs.asMap().entries.map((entry) {
+                        final index = entry.key;
+                        final file = entry.value;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.statusDoneBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppColors.statusDone.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.file(
+                                  file,
+                                  width: 44,
+                                  height: 44,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Foto Bukti ${index + 1}',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.textDark,
+                                      ),
+                                    ),
+                                    Text(
+                                      file.path.split(r'/').last.split(r'\').last,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 11,
+                                        color: AppColors.textMuted,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: isSubmitting
+                                    ? null
+                                    : () {
+                                        setModal(() {
+                                          selectedProofs.removeAt(index);
+                                        });
+                                      },
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: AppColors.error,
+                                  size: 20,
+                                ),
+                                tooltip: 'Hapus foto',
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+
+                    // Add button / Box
+                    if (selectedProofs.length < 2)
+                      GestureDetector(
+                        onTap: isSubmitting
+                            ? null
+                            : () async {
+                                final picked = await picker.pickImage(
+                                  source: ImageSource.gallery,
+                                );
+                                if (picked != null) {
+                                  final compressed = await ImageCompressHelper.compressXFileIfNeeded(picked);
+                                  if (compressed != null) {
+                                    setModal(() {
+                                      selectedProofs.add(compressed);
+                                      errorMsg = null;
+                                    });
+                                  }
+                                }
+                              },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(
+                            vertical: selectedProofs.isEmpty ? 20 : 12,
+                            horizontal: 16,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.border,
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceBlue,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  Icons.add_photo_alternate_rounded,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Foto Bukti ${index + 1}',
+                                    selectedProofs.isEmpty
+                                        ? 'Upload Bukti Pembayaran (Min. 1 Foto)'
+                                        : '+ Tambah Foto Bukti Kedua (Opsional)',
                                     style: GoogleFonts.inter(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.textDark,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                   Text(
-                                    file.path.split(r'/').last.split(r'\').last,
+                                    'Bisa upload hingga 2 foto (JPG, PNG, max 5MB)',
                                     style: GoogleFonts.inter(
                                       fontSize: 11,
                                       color: AppColors.textMuted,
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
-                            ),
-                            IconButton(
-                              onPressed: isSubmitting
-                                  ? null
-                                  : () {
-                                      setModal(() {
-                                        selectedProofs.removeAt(index);
-                                      });
-                                    },
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                color: AppColors.error,
-                                size: 20,
-                              ),
-                              tooltip: 'Hapus foto',
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                  ],
-
-                  // Add button / Box
-                  if (selectedProofs.length < 2)
-                    GestureDetector(
-                      onTap: isSubmitting
-                          ? null
-                          : () async {
-                              final picked = await picker.pickImage(
-                                source: ImageSource.gallery,
-                              );
-                              if (picked != null) {
-                                final compressed = await ImageCompressHelper.compressXFileIfNeeded(picked);
-                                if (compressed != null) {
-                                  setModal(() {
-                                    selectedProofs.add(compressed);
-                                    errorMsg = null;
-                                  });
-                                }
-                              }
-                            },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: double.infinity,
-                        padding: EdgeInsets.symmetric(
-                          vertical: selectedProofs.isEmpty ? 20 : 12,
-                          horizontal: 16,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: AppColors.border,
-                            width: 1,
+                            ],
                           ),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceBlue,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(
-                                Icons.add_photo_alternate_rounded,
-                                color: AppColors.primary,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  selectedProofs.isEmpty
-                                      ? 'Upload Bukti Pembayaran (Min. 1 Foto)'
-                                      : '+ Tambah Foto Bukti Kedua (Opsional)',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                                Text(
-                                  'Bisa upload hingga 2 foto (JPG, PNG, max 5MB)',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 11,
-                                    color: AppColors.textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
                       ),
-                    ),
+                  ],
 
                   if (errorMsg != null) ...[
                     const SizedBox(height: 12),
@@ -2774,6 +2866,40 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                     onTap: isSubmitting
                         ? null
                         : () async {
+                            if (selectedMethod == 'Pembayaran Otomatis') {
+                              if (mootaRekenings.isEmpty) {
+                                setModal(() => errorMsg = 'Belum ada rekening penerimaan Moota yang aktif.');
+                                return;
+                              }
+                              setModal(() {
+                                isSubmitting = true;
+                                errorMsg = null;
+                              });
+                              try {
+                                await PaymentService().createPaymentLink(
+                                  orderId: _o.id,
+                                  metode: 'transfer',
+                                  usePpn: applyPpn,
+                                  usePph: applyPph,
+                                );
+                                if (!context.mounted) return;
+                                Navigator.pop(ctx);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Link pembayaran otomatis berhasil dibuat!'),
+                                    backgroundColor: Color(0xFF059669),
+                                  ),
+                                );
+                                await _refreshOrder();
+                              } catch (e) {
+                                setModal(() {
+                                  isSubmitting = false;
+                                  errorMsg = e.toString().replaceFirst('Exception: ', '');
+                                });
+                              }
+                              return;
+                            }
+
                             if (selectedProofs.isEmpty) {
                               setModal(
                                 () =>
@@ -2881,13 +3007,18 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                       width: double.infinity,
                       height: 52,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.primary, Color(0xFF0070CC)],
+                        gradient: LinearGradient(
+                          colors: selectedMethod == 'Pembayaran Otomatis'
+                              ? const [Color(0xFF059669), Color(0xFF047857)]
+                              : const [AppColors.primary, Color(0xFF0070CC)],
                         ),
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.3),
+                            color: (selectedMethod == 'Pembayaran Otomatis'
+                                    ? const Color(0xFF059669)
+                                    : AppColors.primary)
+                                .withValues(alpha: 0.3),
                             blurRadius: 12,
                             offset: const Offset(0, 4),
                           ),
@@ -2907,14 +3038,18 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
-                                  Icons.check_rounded,
+                                Icon(
+                                  selectedMethod == 'Pembayaran Otomatis'
+                                      ? Icons.link_rounded
+                                      : Icons.check_rounded,
                                   color: Colors.white,
                                   size: 20,
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'Konfirmasi & Kirim · ${_fmt(totalAkhir)}',
+                                  selectedMethod == 'Pembayaran Otomatis'
+                                      ? 'Buat Link Pembayaran · ${_fmt(totalAkhir)}'
+                                      : 'Konfirmasi & Kirim · ${_fmt(totalAkhir)}',
                                   style: GoogleFonts.inter(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,

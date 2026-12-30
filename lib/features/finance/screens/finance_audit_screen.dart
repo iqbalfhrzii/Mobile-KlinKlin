@@ -114,6 +114,17 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
     }
   }
 
+  int? get _selectedCabangId {
+    if (_selectedCabangName == null || _selectedCabangName!.isEmpty) return null;
+    final target = _selectedCabangName!.trim().toLowerCase();
+    for (final c in _cabangs) {
+      if (c.namaCabang.trim().toLowerCase() == target) {
+        return c.id;
+      }
+    }
+    return null;
+  }
+
   Future<void> _fetchData() async {
     setState(() {
       _isLoading = true;
@@ -121,11 +132,15 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
     });
     try {
       // 1. Ambil seluruh pembayaran pending lintas cabang (/finance/pembayaran/pending, sama dengan Web Audit)
-      //    beserta daftar pesanan audit terbaru lintas cabang (/finance/audit-pesanan) dan daftar cabang.
+      //    beserta daftar pesanan audit terbaru (/finance/audit-pesanan, ikut filter cabang bila dipilih) dan daftar cabang.
       final results = await Future.wait([
         _financeService.fetchPendingPembayaran().catchError((_) => <OrderModel>[]),
         _financeService
-            .fetchAuditPesanan(perPage: 100)
+            .fetchAuditPesanan(
+              perPage: 100,
+              cabangId: _selectedCabangId,
+              search: _searchQuery.trim().isNotEmpty ? _searchQuery.trim() : null,
+            )
             .then((res) => (res['items'] as List<OrderModel>? ?? <OrderModel>[]))
             .catchError((_) => _orderService.fetchOrders(perPage: 100)),
         _hrdService.fetchCabang().catchError((e) => <CabangModel>[]),
@@ -926,7 +941,9 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
     final approvedDoneList = _orders.where((o) =>
       o.status == OrderStatus.completed ||
       o.paymentStatus == 'approved' ||
-      (o.pembayaran?.statusPembayaran == 'approved')
+      o.paymentStatus == 'paid' ||
+      o.pembayaran?.statusPembayaran == 'approved' ||
+      o.pembayaran?.statusPembayaran == 'paid'
     ).toList();
 
     return Column(
@@ -1593,7 +1610,10 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                         ),
                         const SizedBox(width: 4),
                         GestureDetector(
-                          onTap: () => setState(() => _selectedCabangName = null),
+                          onTap: () {
+                            setState(() => _selectedCabangName = null);
+                            _fetchData();
+                          },
                           child: const Icon(Icons.close_rounded, size: 13, color: Color(0xFF1D4ED8)),
                         ),
                       ],
@@ -1709,6 +1729,7 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                         onSelected: (val) {
                           setModalState(() => _selectedCabangName = null);
                           setState(() => _selectedCabangName = null);
+                          _fetchData();
                         },
                         selectedColor: const Color(0xFFEFF6FF),
                         labelStyle: GoogleFonts.inter(fontSize: 12, fontWeight: _selectedCabangName == null ? FontWeight.bold : FontWeight.w500, color: _selectedCabangName == null ? const Color(0xFF1D4ED8) : AppColors.textDark),
@@ -1724,6 +1745,7 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                           onSelected: (val) {
                             setModalState(() => _selectedCabangName = val ? name : null);
                             setState(() => _selectedCabangName = val ? name : null);
+                            _fetchData();
                           },
                           selectedColor: const Color(0xFFEFF6FF),
                           labelStyle: GoogleFonts.inter(fontSize: 12, fontWeight: isSel ? FontWeight.bold : FontWeight.w500, color: isSel ? const Color(0xFF1D4ED8) : AppColors.textDark),
@@ -2032,7 +2054,10 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
   Widget _buildCabangFilterChip(String label, String? value) {
     final bool isSelected = _selectedCabangName == value;
     return InkWell(
-      onTap: () => setState(() => _selectedCabangName = value),
+      onTap: () {
+        setState(() => _selectedCabangName = value);
+        _fetchData();
+      },
       borderRadius: BorderRadius.circular(20),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -2440,6 +2465,54 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                       ],
                     ),
                   ),
+                  if (order.pembayaran?.tanggalPembayaran != null) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          order.pembayaran?.approvedAt != null
+                              ? Icons.event_available_rounded
+                              : Icons.schedule_rounded,
+                          size: 13,
+                          color: order.pembayaran?.approvedAt != null
+                              ? const Color(0xFF059669)
+                              : AppColors.textMuted,
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            '${order.pembayaran?.approvedAt != null ? 'Tgl Bayar' : 'Diajukan'}: ${DateFormat('dd MMM yyyy, HH:mm', 'id_ID').format(order.pembayaran!.tanggalPembayaran!)}',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textMuted,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if ((order.pembayaran?.approvalSource ?? '').toLowerCase() == 'moota') ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: const Color(0xFFA7F3D0)),
+                            ),
+                            child: Text(
+                              'Moota',
+                              style: GoogleFonts.inter(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF059669),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 10),
 
                   // Safe Actions Bar (Space Efficient)
@@ -2705,6 +2778,41 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                             ],
                           ),
                         ),
+                        if (order.pembayaran?.tanggalPembayaran != null) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              const Icon(Icons.event_available_rounded, size: 13, color: Colors.white70),
+                              Text(
+                                '${order.pembayaran?.approvedAt != null ? 'Tanggal Bayar' : 'Diajukan'}: ${DateFormat('dd MMM yyyy, HH:mm', 'id_ID').format(order.pembayaran!.tanggalPembayaran!)}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.92),
+                                ),
+                              ),
+                              if ((order.pembayaran?.approvalSource ?? '').toLowerCase() == 'moota')
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    'Otomatis (Moota)',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -3815,6 +3923,41 @@ class _FinanceAuditScreenState extends State<FinanceAuditScreen> {
                             ],
                           ),
                         ),
+                        if (order.pembayaran?.tanggalPembayaran != null) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              const Icon(Icons.event_available_rounded, size: 13, color: Colors.white70),
+                              Text(
+                                '${order.pembayaran?.approvedAt != null ? 'Tanggal Bayar' : 'Diajukan'}: ${DateFormat('dd MMM yyyy, HH:mm', 'id_ID').format(order.pembayaran!.tanggalPembayaran!)}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.92),
+                                ),
+                              ),
+                              if ((order.pembayaran?.approvalSource ?? '').toLowerCase() == 'moota')
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    'Otomatis (Moota)',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
