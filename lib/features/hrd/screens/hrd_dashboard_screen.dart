@@ -15,6 +15,7 @@ import 'karyawan/karyawan_list_screen.dart';
 import 'gaji_karyawan/gaji_karyawan_list_screen.dart';
 import 'insentif/insentif_cleaner_list_screen.dart';
 import 'klaim/hrd_klaim_cleaner_screen.dart';
+import 'training/hrd_training_cleaner_screen.dart';
 import 'jadwal_libur/hrd_jadwal_libur_screen.dart';
 import 'tukar_libur/hrd_tukar_libur_screen.dart';
 import 'cuti/hrd_cuti_screen.dart';
@@ -346,6 +347,16 @@ class _HrdDashboardScreenState extends State<HrdDashboardScreen> {
           context,
           MaterialPageRoute(builder: (_) => const HrdKlaimCleanerScreen()),
         ).then((_) => _fetchDashboardData()),
+      ),
+      _FastButtonItem(
+        title: 'Training Cleaner',
+        icon: Icons.school_rounded,
+        color: const Color(0xFF0B5C8F),
+        bgColor: const Color(0xFFE0F2FE),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const HrdTrainingCleanerScreen()),
+        ),
       ),
       _FastButtonItem(
         title: 'Jadwal Libur',

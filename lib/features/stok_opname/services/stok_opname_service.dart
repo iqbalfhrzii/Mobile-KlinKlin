@@ -5,25 +5,32 @@ class StokOpnameService {
   static final _dio = ApiClient.instance;
 
   static String _extractDioError(dynamic e) {
-    if (e is dio.DioException && e.response?.data != null) {
-      final resData = e.response!.data;
-      if (resData is Map) {
-        if (resData['message'] != null && resData['message'].toString().isNotEmpty) {
-          return resData['message'].toString();
-        }
-        if (resData['errors'] != null && resData['errors'] is Map) {
-          final errorsMap = resData['errors'] as Map;
-          if (errorsMap.isNotEmpty) {
-            final firstVal = errorsMap.values.first;
-            if (firstVal is List && firstVal.isNotEmpty) {
-              return firstVal.first.toString();
+    if (e is dio.DioException) {
+      if (e.response?.data != null) {
+        final resData = e.response!.data;
+        if (resData is Map) {
+          if (resData['message'] != null && resData['message'].toString().isNotEmpty) {
+            return resData['message'].toString();
+          }
+          if (resData['errors'] != null && resData['errors'] is Map) {
+            final errorsMap = resData['errors'] as Map;
+            if (errorsMap.isNotEmpty) {
+              final firstVal = errorsMap.values.first;
+              if (firstVal is List && firstVal.isNotEmpty) {
+                return firstVal.first.toString();
+              }
+              return firstVal.toString();
             }
-            return firstVal.toString();
           }
         }
       }
+      if (e.type == dio.DioExceptionType.connectionError ||
+          e.type == dio.DioExceptionType.connectionTimeout ||
+          e.type == dio.DioExceptionType.receiveTimeout) {
+        return 'Koneksi ke server terputus. Pastikan internet stabil lalu coba lagi.';
+      }
     }
-    return e.toString();
+    return e.toString().replaceFirst('Exception: ', '');
   }
 
   static Future<List<dynamic>> getSessions({int? cabangId, String? periodeBulan}) async {
@@ -46,7 +53,7 @@ class StokOpnameService {
       }
       return [];
     } catch (e) {
-      throw Exception('getSessions error: $e');
+      throw Exception(_extractDioError(e));
     }
   }
 
@@ -107,10 +114,11 @@ class StokOpnameService {
         if (resData['success'] == true) {
           return resData['data'];
         }
+        throw Exception(resData['message'] ?? 'Gagal menyelesaikan sesi stok opname');
       }
-      return null;
-    } catch (_) {
-      return null;
+      throw Exception('Gagal menyelesaikan sesi stok opname (${response.statusCode})');
+    } catch (e) {
+      throw Exception(_extractDioError(e));
     }
   }
 

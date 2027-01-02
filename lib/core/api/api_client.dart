@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,6 +33,35 @@ class ApiClient {
               return handler.next(options);
             },
             onError: (error, handler) async {
+              // Otomatis retry hingga 2x bila koneksi terputus sementara (mis. stale keep-alive
+              // setelah kamera/scanner aktif: "Connection reset by peer", errno 104).
+              final retryCount =
+                  (error.requestOptions.extra['retry_count'] as int?) ?? 0;
+              final errText = '${error.message ?? ''} ${error.error ?? ''}'
+                  .toLowerCase();
+              final isTransientReset =
+                  error.type == DioExceptionType.connectionError ||
+                  error.error is SocketException ||
+                  errText.contains('connection reset by peer') ||
+                  errText.contains('connection closed before full header') ||
+                  errText.contains('broken pipe');
+              final isMultipart = error.requestOptions.data is FormData;
+
+              if (isTransientReset && !isMultipart && retryCount < 2) {
+                await Future.delayed(
+                  Duration(milliseconds: 350 * (retryCount + 1)),
+                );
+                try {
+                  final opts = error.requestOptions;
+                  opts.extra['retry_count'] = retryCount + 1;
+                  opts.headers['Connection'] = 'close';
+                  final response = await _dio.fetch(opts);
+                  return handler.resolve(response);
+                } catch (_) {
+                  // Biarkan lanjut ke error handler normal jika retry gagal
+                }
+              }
+
               if (error.response?.statusCode == 401) {
                 try {
                   final prefs = await SharedPreferences.getInstance();

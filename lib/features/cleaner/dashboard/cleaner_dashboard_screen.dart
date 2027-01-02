@@ -12,6 +12,7 @@ import '../jobs/cleaner_job_detail_screen.dart';
 import '../jobs/cleaner_job_list_screen.dart';
 import '../history/cleaner_history_screen.dart';
 import '../klaim/cleaner_klaim_screen.dart';
+import '../training/cleaner_training_screen.dart';
 import '../tukar_libur/screens/tukar_libur_screen.dart';
 import '../../attendance/screens/attendance_screen.dart';
 import '../../operasional/screens/operasional_pengumuman_screen.dart';
@@ -918,6 +919,16 @@ class _CleanerDashboardScreenState extends State<CleanerDashboardScreen>
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const CleanerKlaimScreen()),
+        ),
+      ),
+      _QuickActionItem(
+        title: 'Training Buddy',
+        icon: Icons.school_rounded,
+        color: const Color(0xFF0B5C8F),
+        bgColor: const Color(0xFFE0F2FE),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const CleanerTrainingScreen()),
         ),
       ),
       _QuickActionItem(

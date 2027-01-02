@@ -13,6 +13,7 @@ import 'gaji_pokok/gaji_pokok_list_screen.dart';
 import 'gaji_karyawan/gaji_karyawan_list_screen.dart';
 import 'insentif/insentif_cleaner_list_screen.dart';
 import 'klaim/hrd_klaim_cleaner_screen.dart';
+import 'training/hrd_training_cleaner_screen.dart';
 import 'tukar_libur/hrd_tukar_libur_screen.dart';
 import 'jadwal_libur/hrd_jadwal_libur_screen.dart';
 import 'cuti/hrd_cuti_screen.dart';
@@ -194,6 +195,13 @@ class HrdDataMasterScreen extends StatelessWidget {
                       color: const Color(0xFF059669),
                       bgColor: const Color(0xFFECFDF5),
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HrdKlaimCleanerScreen())),
+                    ),
+                    _HrdMenuItem(
+                      title: 'Training Cleaner',
+                      icon: Icons.school_rounded,
+                      color: const Color(0xFF0B5C8F),
+                      bgColor: const Color(0xFFE0F2FE),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HrdTrainingCleanerScreen())),
                     ),
                   ],
                 ),
